@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>智能桥梁健康监测平台</title>
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+
+<body>
+
+    <div class="scrolling-bg"></div>
+    <div class="bg-overlay"></div>
+
+    <div id="trail-container"></div>
+
+    <div class="corner-buttons">
+        <a class="corner-button" id="loginButton" href="#">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            <span>登录</span>
+        </a>
+        <button id="aboutButton" class="corner-button">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+            <span>关于</span>
+        </button>
+        <button id="reportButton" class="corner-button btn-report">
+            <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+            <span>数据分析报告</span>
+        </button>
+    </div>
+
+    <div class="main-content">
+        <div class="header-titles">
+            <h1 class="main-title">智能桥梁健康监测平台</h1>
+            <p class="subtitle">AI辅助 · 目标检测 · 无人机协同</p>
+        </div>
+
+        <div class="cards-container" id="cardsContainer">
+            <div class="nav-card" data-module="project">
+                <div class="card-content">
+                    <div class="card-icon">📁</div>
+                    <h3 class="card-title">巡检项目管理</h3>
+                    <p class="card-desc">创建桥梁档案与巡检周期，录入基础信息，支持多方协同。</p>
+                </div>
+            </div>
+
+            <div class="nav-card" data-module="detect">
+                <div class="card-content">
+                    <div class="card-icon">👁️</div>
+                    <h3 class="card-title">图像与视频检测</h3>
+                    <p class="card-desc">上传多源影像资料，AI实时提取病害参数并生成分割对比图。</p>
+                </div>
+            </div>
+
+            <div class="nav-card" data-module="history">
+                <div class="card-content">
+                    <div class="card-icon">🔍</div>
+                    <h3 class="card-title">历史记录检索</h3>
+                    <p class="card-desc">多维度模糊搜索检测记录，追踪桥梁病害的历史演变趋势。</p>
+                </div>
+            </div>
+
+            <div class="nav-card" data-module="recheck">
+                <div class="card-content">
+                    <div class="card-icon">🧐</div>
+                    <h3 class="card-title">人工复检校验</h3>
+                    <p class="card-desc">高危病害自动拦截展示，通过左右对比图进行人工确认定级。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./js/main.js"></script>
+</body>
+</html>

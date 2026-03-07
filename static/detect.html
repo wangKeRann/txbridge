@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像与视频检测 - 智能桥梁监测</title>
+    <style>
+        /* ================= 变量与全局设置 ================= */
+        :root {
+            --primary-color: #cba6f7;
+            --secondary-color: #89b4fa;
+            --text-color: #cdd6f4;
+            --bg-color-1: #11111b;
+            --glass-bg: rgba(30, 30, 46, 0.45);
+            --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+            --frosted-blur: 16px;
+            --border-radius: 16px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color-1);
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden; /* 工作台模式，禁止整体滚动 */
+            display: flex;
+            /* 沿用之前的暗黑网格或渐变背景 */
+            background: radial-gradient(circle at top right, #1e1e2e, #11111b);
+        }
+
+        /* 顶部极其简化的返回导航 */
+        .top-nav {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 60px;
+            background: rgba(17, 17, 27, 0.8);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            padding: 0 2rem;
+            border-bottom: var(--glass-border);
+            z-index: 100;
+        }
+        .back-btn {
+            color: var(--text-color);
+            text-decoration: none;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: color 0.3s;
+        }
+        .back-btn:hover { color: var(--primary-color); }
+
+        /* ================= 核心布局：左侧控制台 + 右侧工作区 ================= */
+        .app-container {
+            display: flex;
+            width: 100%;
+            height: calc(100vh - 60px);
+            margin-top: 60px;
+            padding: 1.5rem;
+            gap: 1.5rem;
+        }
+
+        /* 统一的毛玻璃面板样式 */
+        .glass-panel {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: var(--border-radius);
+            backdrop-filter: blur(var(--frosted-blur));
+            -webkit-backdrop-filter: blur(var(--frosted-blur));
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- 左侧控制侧边栏 --- */
+        .sidebar {
+            width: 320px;
+            min-width: 320px;
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+        
+        /* 侧边栏内部模块划分 */
+        .control-group {
+            margin-bottom: 2rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .control-group:last-child { border-bottom: none; margin-bottom: 0; }
+        
+        .group-title {
+            font-size: 0.9rem;
+            color: var(--secondary-color);
+            margin-bottom: 1rem;
+            letter-spacing: 1px;
+        }
+
+        /* 自定义下拉框 & 按钮 */
+        .custom-select, .action-btn {
+            width: 100%;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #fff;
+            padding: 0.8rem 1rem;
+            border-radius: 8px;
+            outline: none;
+            transition: border 0.3s;
+        }
+        .custom-select:focus { border-color: var(--primary-color); }
+        
+        .radio-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        /* 核心按钮：开始检测 */
+        .start-btn {
+            background: linear-gradient(135deg, rgba(203,166,247,0.8), rgba(137,180,250,0.8));
+            color: #111;
+            font-weight: bold;
+            font-size: 1.1rem;
+            border: none;
+            padding: 1rem;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: auto;
+        }
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(203, 166, 247, 0.4);
+        }
+
+        /* 自定义滑动条 (Range Slider) */
+        .slider-container { margin-bottom: 1.2rem; }
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 0.5rem;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px; width: 16px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px var(--primary-color);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+        }
+
+        /* --- 右侧主工作区 --- */
+        .main-workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            min-width: 0; /* 防止flex子元素溢出 */
+        }
+
+        /* 上半部分：图像对比区 */
+        .image-display-area {
+            display: flex;
+            gap: 1.5rem;
+            height: 55%; /* 占用上半部分 */
+        }
+        
+        .image-box {
+            flex: 1;
+            padding: 1rem;
+            position: relative;
+        }
+        .box-title {
+            position: absolute;
+            top: 1rem; left: 1rem;
+            background: rgba(0,0,0,0.5);
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: var(--text-color);
+            backdrop-filter: blur(4px);
+            z-index: 10;
+        }
+        .image-placeholder {
+            width: 100%; height: 100%;
+            border: 2px dashed rgba(255,255,255,0.1);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.3);
+            background: rgba(0,0,0,0.2);
+            overflow: hidden;
+            position: relative;
+        }
+        /* 模拟扫描线特效 */
+        .scan-line {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 2px;
+            background: var(--primary-color);
+            box-shadow: 0 0 15px var(--primary-color);
+            opacity: 0;
+            animation: scan 3s linear infinite;
+        }
+        @keyframes scan {
+            0% { top: 0; opacity: 1; }
+            90% { top: 100%; opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* 下半部分：数据展示区 */
+        .data-table-area {
+            flex: 1; /* 占用剩下空间 */
+            padding: 1.5rem;
+            overflow: hidden;
+        }
+        .table-wrapper {
+            width: 100%;
+            height: calc(100% - 30px);
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+        th {
+            position: sticky;
+            top: 0;
+            background: rgba(30,30,46,0.9);
+            color: var(--secondary-color);
+            padding: 1rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+        }
+        td {
+            padding: 1rem;
+            font-size: 0.9rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        tr:hover td { background: rgba(255,255,255,0.03); }
+
+        /* ================= 右下角 AI 助手悬浮球 ================= */
+        .ai-fab {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #1e1e2e, #313244);
+            border: 2px solid var(--secondary-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(137, 180, 250, 0.4);
+            z-index: 1000;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .ai-fab:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(137, 180, 250, 0.7);
+        }
+        .ai-fab svg { width: 30px; height: 30px; fill: var(--secondary-color); }
+        /* 呼吸灯动画 */
+        .ai-fab::after {
+            content: '';
+            position: absolute;
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            border: 2px solid var(--secondary-color);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <nav class="top-nav">
+        <a href="index.html" class="back-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            返回导航中心
+        </a>
+    </nav>
+
+    <div class="app-container">
+        
+        <aside class="sidebar glass-panel">
+            
+            <div class="control-group">
+                <div class="group-title">摄像头 / 视频流</div>
+                <select class="custom-select">
+                    <option value="">-- 未选择 / 本地上传 --</option>
+                    <option value="cam1">无人机 1号图传</option>
+                    <option value="cam2">桥塔固定监控点 A</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <div class="group-title">文件导入模块</div>
+                <div class="radio-group">
+                    <label class="radio-label"><input type="radio" name="fileType" checked> 单张图片</label>
+                    <label class="radio-label"><input type="radio" name="fileType"> 图片文件夹</label>
+                    <label class="radio-label"><input type="radio" name="fileType"> 视频文件</label>
+                </div>
+                <button class="action-btn" onclick="alert('触发文件选择弹窗')">选择并上传文件</button>
+            </div>
+
+            <div class="control-group">
+                <div class="group-title">检测阈值设置</div>
+                <div class="slider-container">
+                    <div class="slider-header">
+                        <span>置信度阈值 (Confidence)</span>
+                        <span id="confValue">0.50</span>
+                    </div>
+                    <input type="range" id="confSlider" min="0" max="1" step="0.01" value="0.50">
+                </div>
+                <div class="slider-container">
+                    <div class="slider-header">
+                        <span>IoU 阈值</span>
+                        <span id="iouValue">0.45</span>
+                    </div>
+                    <input type="range" id="iouSlider" min="0" max="1" step="0.01" value="0.45">
+                </div>
+            </div>
+
+            <div class="control-group" style="border:none; flex: 1;">
+                <div class="group-title">输出模式</div>
+                <div class="radio-group">
+                    <label class="radio-label"><input type="radio" name="outMode" checked> 矩形检测框 (Box)</label>
+                    <label class="radio-label"><input type="radio" name="outMode"> 像素级分割 (Mask)</label>
+                </div>
+            </div>
+
+            <button class="start-btn" id="startDetectBtn">开始智能检测</button>
+        </aside>
+
+        <main class="main-workspace">
+            
+            <div class="image-display-area">
+                <div class="image-box glass-panel">
+                    <div class="box-title">原始画面 (Original)</div>
+                    <div class="image-placeholder">
+                        <span style="font-size: 3rem; opacity: 0.5;">🖼️</span>
+                        </div>
+                </div>
+                <div class="image-box glass-panel">
+                    <div class="box-title">识别画面 (Detection Result)</div>
+                    <div class="image-placeholder" id="resultPlaceholder">
+                        等待检测...
+                        <div class="scan-line" style="display: none;" id="scanLine"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-table-area glass-panel">
+                <div class="group-title" style="margin-bottom: 0;">检测结果明细</div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>文件名称</th>
+                                <th>病害类别</th>
+                                <th>几何参数 (Px)</th>
+                                <th>病害等级</th>
+                                <th>置信度</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>01</td>
+                                <td>bridge_crack_001.jpg</td>
+                                <td><span style="color:#f38ba8;">横向裂缝</span></td>
+                                <td>长:120, 宽:5, 面积:600</td>
+                                <td>高危</td>
+                                <td>0.92</td>
+                            </tr>
+                            <tr>
+                                <td>02</td>
+                                <td>bridge_crack_001.jpg</td>
+                                <td><span style="color:#f9e2af;">混凝土剥落</span></td>
+                                <td>面积: 1540</td>
+                                <td>中等</td>
+                                <td>0.85</td>
+                            </tr>
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: rgba(255,255,255,0.3); padding: 2rem;">
+                                    暂无更多检测数据...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div class="ai-fab" title="唤醒 AI 助手" onclick="alert('AI 助手：发现该图片包含高危横向裂缝，建议立即派单检修！')">
+        <svg viewBox="0 0 24 24"><path d="M12 2a9 9 0 0 0-9 9c0 4.97 4.03 9 9 9s9-4.03 9-9c0-4.97-4.03-9-9-9zm0 16c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7zm1-11h-2v4H8v2h3v4h2v-4h3v-2h-3V7z"/></svg>
+    </div>
+
+    <script>
+        // 滑动条数值联动显示
+        const confSlider = document.getElementById('confSlider');
+        const confValue = document.getElementById('confValue');
+        confSlider.addEventListener('input', (e) => { confValue.innerText = Number(e.target.value).toFixed(2); });
+
+        const iouSlider = document.getElementById('iouSlider');
+        const iouValue = document.getElementById('iouValue');
+        iouSlider.addEventListener('input', (e) => { iouValue.innerText = Number(e.target.value).toFixed(2); });
+
+        // 模拟检测按钮交互
+        const startBtn = document.getElementById('startDetectBtn');
+        const scanLine = document.getElementById('scanLine');
+        
+        startBtn.addEventListener('click', () => {
+            if(startBtn.innerText === '检测中...') return;
+            
+            startBtn.innerText = '检测中...';
+            startBtn.style.opacity = '0.7';
+            scanLine.style.display = 'block'; // 开启扫描线动画
+
+            // 模拟 2 秒后检测完成
+            setTimeout(() => {
+                startBtn.innerText = '开始智能检测';
+                startBtn.style.opacity = '1';
+                scanLine.style.display = 'none';
+                alert('智能检测完成！数据表已更新。');
+            }, 2000);
+        });
+    </script>
+</body>
+
+</html>

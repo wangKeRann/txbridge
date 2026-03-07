@@ -1,0 +1,102 @@
+// 0. 背景图片网格（完美对齐的无缝滚动版本）
+const scrollingBg = document.querySelector('.scrolling-bg');
+
+if (scrollingBg) {
+    // 这里放多张背景图片（可以换成你自己的古代物理/桥梁相关图片）
+    const bgImages = [
+        'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&q=80&w=800',
+        'https://images.unsplash.com/photo-1500534314211-0a24cd03f2c0?auto=format&fit=crop&q=80&w=800',
+        'https://images.unsplash.com/photo-1489515217757-5fd1be406fef?auto=format&fit=crop&q=80&w=800',
+        'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=800',
+        'https://images.unsplash.com/photo-1449157291145-7efd050a4d0e?auto=format&fit=crop&q=80&w=800',
+        'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&q=80&w=800'
+    ];
+
+    // 核心：列数必须是 bgImages 长度（6）的整数倍，保证每一行的图片排列顺序完全一致！
+    const cols = 18; // 18列
+    const rows = 16; // 16行，生成足够多铺满整个屏幕的对角线
+    const totalTiles = cols * rows;
+
+    for (let i = 0; i < totalTiles; i++) {
+        const tile = document.createElement('div');
+        tile.className = 'bg-tile';
+        const imgUrl = bgImages[i % bgImages.length];
+        tile.style.backgroundImage = `url('${imgUrl}')`;
+        scrollingBg.appendChild(tile);
+    }
+}
+
+// 1. 卡片内部的鼠标探照灯特效
+document.getElementById("cardsContainer").addEventListener("mousemove", e => {
+    for (const card of document.querySelectorAll(".nav-card")) {
+        const rect = card.getBoundingClientRect(),
+              x = e.clientX - rect.left,
+              y = e.clientY - rect.top;
+        card.style.setProperty("--mouse-x", `${x}px`);
+        card.style.setProperty("--mouse-y", `${y}px`);
+    }
+});
+
+// 2. 核心：四边形粒子散射特效
+const trailContainer = document.getElementById('trail-container');
+let lastSpawnTime = 0;
+let currentHoveredModule = 'default';
+
+// 取消了图片链接，直接用 RGB 颜色区分不同模块
+const moduleColors = {
+    'default': '203, 166, 247', // 基础紫
+    'project': '166, 227, 161', // 管理 - 绿
+    'detect':  '243, 139, 168', // 检测 - 红
+    'history': '249, 226, 175', // 历史 - 黄
+    'recheck': '137, 180, 250'  // 复检 - 蓝
+};
+
+// 监听鼠标悬停的是哪个模块
+document.querySelectorAll('.nav-card').forEach(card => {
+    card.addEventListener('mouseenter', (e) => {
+        currentHoveredModule = e.target.getAttribute('data-module');
+    });
+    card.addEventListener('mouseleave', () => {
+        currentHoveredModule = 'default';
+    });
+});
+
+// 监听全局鼠标移动，生成四边形轨迹
+window.addEventListener('mousemove', (e) => {
+    const now = Date.now();
+    if (now - lastSpawnTime < 60) return; // 控制生成频率
+    lastSpawnTime = now;
+
+    // 创建四边形 div
+    const shapeEl = document.createElement('div');
+    shapeEl.className = 'trail-shape';
+    shapeEl.style.left = `${e.clientX}px`;
+    shapeEl.style.top = `${e.clientY}px`;
+
+    // 获取当前模块对应的颜色，并传给 CSS 变量
+    const colorRgb = moduleColors[currentHoveredModule];
+    shapeEl.style.setProperty('--shape-color', `rgba(${colorRgb}, 0.8)`);
+    shapeEl.style.setProperty('--shape-bg', `rgba(${colorRgb}, 0.3)`);
+
+    // 随机散射方向和旋转角度
+    const tx = (Math.random() - 0.5) * 200 + 'px'; // X轴散开距离
+    const ty = (Math.random() - 0.5) * 200 + 'px'; // Y轴散开距离
+    const rot = (Math.random() - 0.5) * 180 + 'deg'; // 随机旋转
+
+    shapeEl.style.setProperty('--tx', tx);
+    shapeEl.style.setProperty('--ty', ty);
+
+    shapeEl.style.setProperty('--rot', rot);
+
+    trailContainer.appendChild(shapeEl);
+
+    // 动画结束后移除 DOM
+    setTimeout(() => {
+        shapeEl.remove();
+    }, 1200);
+});
+
+// 按钮点击事件绑定
+document.getElementById('reportButton').addEventListener('click', () => {
+    alert("即将打开：综合数据分析报告面板");
+});
