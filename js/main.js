@@ -100,3 +100,11 @@ window.addEventListener('mousemove', (e) => {
 document.getElementById('reportButton').addEventListener('click', () => {
     alert("即将打开：综合数据分析报告面板");
 });
+
+// 首页卡片跳转：图像与视频检测 -> static/detect.html
+const detectCard = document.querySelector('.nav-card[data-module="detect"]');
+if (detectCard) {
+    detectCard.addEventListener('click', () => {
+        window.location.href = './static/detect.html';
+    });
+}
