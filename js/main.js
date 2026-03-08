@@ -159,7 +159,7 @@ window.addEventListener('mousemove', (e) => {
 
 // 按钮点击事件绑定
 document.getElementById('reportButton').addEventListener('click', () => {
-    alert("即将打开：综合数据分析报告面板");
+    showToast("即将打开：综合数据分析报告面板", { type: "info" });
 });
 
 // 首页卡片跳转：巡检项目管理 -> static/project.html

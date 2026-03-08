@@ -5,163 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>巡检项目管理 - 智能桥梁监测</title>
-    <style>
-        /* ================= 全局与变量 ================= */
-        :root {
-            --primary-color: #cba6f7;
-            --secondary-color: #89b4fa;
-            --text-color: #cdd6f4;
-            --bg-color-1: #11111b;
-            --glass-bg: rgba(30, 30, 46, 0.45);
-            --glass-border: 1px solid rgba(255, 255, 255, 0.08);
-            --frosted-blur: 16px;
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
-
-        body {
-            background-color: var(--bg-color-1);
-            color: var(--text-color);
-            height: 100vh;
-            overflow: hidden;
-            background: radial-gradient(circle at bottom left, #1e1e2e, #11111b);
-        }
-
-        /* 顶部导航 */
-        .top-nav {
-            position: fixed; top: 0; left: 0; width: 100%; height: 60px;
-            background: rgba(17, 17, 27, 0.8);
-            backdrop-filter: blur(10px);
-            display: flex; align-items: center; padding: 0 2rem;
-            border-bottom: var(--glass-border); z-index: 100;
-        }
-        .back-btn { color: var(--text-color); text-decoration: none; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; transition: color 0.3s; }
-        .back-btn:hover { color: var(--primary-color); }
-
-        /* ================= 主布局 ================= */
-        .app-container {
-            display: flex; width: 100%; height: calc(100vh - 60px);
-            margin-top: 60px; padding: 1.5rem; gap: 1.5rem;
-        }
-
-        .glass-panel {
-            background: var(--glass-bg); border: var(--glass-border);
-            border-radius: 16px; backdrop-filter: blur(var(--frosted-blur));
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        }
-
-        /* --- 左侧桥梁项目列表 (文件夹视图) --- */
-        .sidebar {
-            width: 300px; min-width: 300px;
-            display: flex; flex-direction: column; padding: 1.5rem;
-        }
-        
-        .section-header {
-            display: flex; justify-content: space-between; align-items: center;
-            margin-bottom: 1.5rem;
-        }
-        .section-title { font-size: 1.1rem; font-weight: 600; color: #fff; }
-        
-        /* 核心按钮样式 */
-        .btn-add {
-            background: rgba(203, 166, 247, 0.15); border: 1px solid var(--primary-color);
-            color: var(--primary-color); padding: 0.4rem 0.8rem; border-radius: 8px;
-            cursor: pointer; transition: all 0.3s; font-size: 0.9rem; display: flex; align-items: center; gap: 5px;
-        }
-        .btn-add:hover { background: var(--primary-color); color: #111; box-shadow: 0 0 15px rgba(203,166,247,0.4); }
-
-        .project-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.8rem; }
-        
-        /* 文件夹 Item 样式 */
-        .folder-item {
-            display: flex; align-items: center; gap: 10px;
-            padding: 1rem; border-radius: 10px; cursor: pointer;
-            background: rgba(255,255,255,0.03); border: 1px solid transparent;
-            transition: all 0.2s;
-        }
-        .folder-item:hover { background: rgba(255,255,255,0.08); }
-        .folder-item.active {
-            background: rgba(137, 180, 250, 0.15); border-color: var(--secondary-color);
-        }
-        .folder-icon { font-size: 1.5rem; }
-        .folder-name { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .folder-meta { font-size: 0.75rem; color: rgba(255,255,255,0.4); }
-
-        /* --- 右侧主工作区 (桥梁详情与周期管理) --- */
-        .main-workspace {
-            flex: 1; display: flex; flex-direction: column; overflow: hidden;
-        }
-
-        /* 顶部档案卡片 */
-        .bridge-info-card {
-            padding: 2rem; border-bottom: var(--glass-border);
-            background: linear-gradient(to right, rgba(0,0,0,0.2), transparent);
-        }
-        .bridge-title-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
-        .bridge-name { font-size: 2rem; color: #fff; margin-bottom: 0.5rem; }
-        .bridge-tags { display: flex; gap: 10px; }
-        .tag { background: rgba(137,180,250,0.2); color: var(--secondary-color); padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; border: 1px solid var(--secondary-color); }
-        
-        .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
-        .info-item .label { color: rgba(255,255,255,0.5); font-size: 0.85rem; margin-bottom: 4px; }
-        .info-item .value { color: #cdd6f4; font-size: 1rem; }
-
-        /* 巡检周期网格区 */
-        .cycles-container {
-            padding: 2rem; flex: 1; overflow-y: auto;
-        }
-        .cycles-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
-        
-        .cycles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem; }
-        
-        /* 周期文件卡片 */
-        .cycle-card {
-            background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05);
-            border-radius: 12px; padding: 1.5rem; transition: all 0.3s; cursor: pointer;
-            position: relative; overflow: hidden;
-        }
-        .cycle-card:hover { transform: translateY(-5px); border-color: var(--secondary-color); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
-        .cycle-icon { font-size: 2rem; margin-bottom: 1rem; }
-        .cycle-date { font-size: 1.2rem; color: #fff; font-weight: bold; margin-bottom: 0.5rem; }
-        .cycle-status { font-size: 0.85rem; display: inline-block; padding: 3px 8px; border-radius: 4px; }
-        .status-done { background: rgba(166,227,161,0.2); color: #a6e3a1; }
-        .status-pending { background: rgba(249,226,175,0.2); color: #f9e2af; }
-
-        /* ================= 极客风弹窗 (Modal) 表单 ================= */
-        .modal-overlay {
-            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-            background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px);
-            display: flex; justify-content: center; align-items: center;
-            z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s;
-        }
-        .modal-overlay.active { opacity: 1; pointer-events: auto; }
-        
-        .modal-box {
-            width: 450px; background: rgba(30, 30, 46, 0.85); border: 1px solid rgba(203, 166, 247, 0.3);
-            border-radius: 16px; padding: 2rem; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-            transform: translateY(20px); transition: transform 0.3s;
-        }
-        .modal-overlay.active .modal-box { transform: translateY(0); }
-
-        .modal-title { font-size: 1.4rem; color: #fff; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.5rem; }
-        
-        /* 表单输入框定制 */
-        .form-group { margin-bottom: 1.2rem; }
-        .form-group label { display: block; font-size: 0.85rem; color: rgba(255,255,255,0.6); margin-bottom: 6px; }
-        .form-control {
-            width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
-            color: #fff; padding: 0.8rem 1rem; border-radius: 8px; outline: none; transition: border 0.3s;
-        }
-        .form-control:focus { border-color: var(--primary-color); box-shadow: 0 0 10px rgba(203,166,247,0.2); }
-        textarea.form-control { resize: vertical; min-height: 80px; }
-
-        .modal-actions { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem; }
-        .btn-cancel { background: transparent; border: none; color: rgba(255,255,255,0.5); cursor: pointer; padding: 0.5rem 1rem; }
-        .btn-cancel:hover { color: #fff; }
-        .btn-submit { background: var(--primary-color); border: none; color: #111; font-weight: bold; padding: 0.6rem 1.5rem; border-radius: 8px; cursor: pointer; }
-        .btn-submit:hover { box-shadow: 0 0 15px rgba(203,166,247,0.5); }
-
-    </style>
+    <link rel="stylesheet" href="../css/project.css">
+    <link rel="stylesheet" href="../css/toast.css">
+    <link rel="stylesheet" href="../css/calendar-picker.css">
 </head>
 
 <body>
@@ -174,7 +20,7 @@
     </nav>
 
     <div class="app-container">
-        
+
         <aside class="sidebar glass-panel">
             <div class="section-header">
                 <span class="section-title">桥梁档案库</span>
@@ -183,76 +29,50 @@
                     新建
                 </button>
             </div>
-            
+
             <div class="project-list" id="projectList">
-                <div class="folder-item active">
-                    <div class="folder-icon">📂</div>
-                    <div class="folder-name">武汉长江大桥</div>
-                </div>
-                <div class="folder-item">
-                    <div class="folder-icon">📁</div>
-                    <div class="folder-name">杭州湾跨海大桥</div>
-                </div>
-                <div class="folder-item">
-                    <div class="folder-icon">📁</div>
-                    <div class="folder-name">港珠澳大桥</div>
-                </div>
+                <div class="empty-hint" id="projectEmptyHint" style="display:none; padding:1rem; color:rgba(255,255,255,0.5);">暂无项目，请点击「新建」创建</div>
             </div>
         </aside>
 
         <main class="main-workspace glass-panel">
-            
-            <div class="bridge-info-card">
+
+            <div class="bridge-info-card" id="bridgeInfoCard" style="display:none;">
                 <div class="bridge-title-row">
                     <div>
-                        <h2 class="bridge-name" id="displayBridgeName">武汉长江大桥</h2>
-                        <div class="bridge-tags">
-                            <span class="tag">重点监测</span>
-                            <span class="tag">特大桥</span>
-                        </div>
+                        <h2 class="bridge-name" id="displayBridgeName">-</h2>
+                        <div class="bridge-tags" id="bridgeTags"><span class="tag">桥梁档案</span></div>
                     </div>
                     <div style="font-size: 3rem; opacity: 0.8;">🌉</div>
                 </div>
-                
                 <div class="info-grid">
                     <div class="info-item">
                         <div class="label">桥梁地址</div>
-                        <div class="value">湖北省武汉市武昌区临江大道</div>
+                        <div class="value" id="displayAddr">-</div>
                     </div>
                     <div class="info-item">
                         <div class="label">负责单位</div>
-                        <div class="value">武汉市交通运输局</div>
+                        <div class="value" id="displayUnit">-</div>
                     </div>
                     <div class="info-item">
                         <div class="label">备注信息</div>
-                        <div class="value">1957年通车，公铁两用桥。需重点关注桥墩冲刷与钢梁锈蚀情况。</div>
+                        <div class="value" id="displayRemark">-</div>
                     </div>
                 </div>
             </div>
+            <div id="noProjectHint" style="padding:3rem; text-align:center; color:rgba(255,255,255,0.4);">
+                请从左侧选择或新建桥梁项目
+            </div>
 
-            <div class="cycles-container">
+            <div class="cycles-container" id="cyclesSection" style="display:none;">
                 <div class="cycles-header">
                     <span class="section-title">历次巡检周期录入</span>
-                    <button class="btn-add" onclick="openModal('cycleModal')">
+                    <button class="btn-add" id="btnAddCycle">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                         添加巡检周期
                     </button>
                 </div>
-                
-                <div class="cycles-grid" id="cyclesGrid">
-                    <div class="cycle-card">
-                        <div class="cycle-icon">📄</div>
-                        <div class="cycle-date">2024-05-12</div>
-                        <div class="cycle-status status-done">已完成检测</div>
-                        <div style="margin-top: 10px; font-size: 0.8rem; color: #888;">包含影像: 124 张</div>
-                    </div>
-                    <div class="cycle-card">
-                        <div class="cycle-icon">📄</div>
-                        <div class="cycle-date">2023-11-05</div>
-                        <div class="cycle-status status-done">已完成检测</div>
-                        <div style="margin-top: 10px; font-size: 0.8rem; color: #888;">包含影像: 98 张</div>
-                    </div>
-                </div>
+                <div class="cycles-grid" id="cyclesGrid"></div>
             </div>
         </main>
     </div>
@@ -277,8 +97,8 @@
                 <textarea class="form-control" id="p_remark" placeholder="桥梁结构特点或重点关注事项..."></textarea>
             </div>
             <div class="modal-actions">
-                <button class="btn-cancel" onclick="closeModal('projectModal')">取消</button>
-                <button class="btn-submit" onclick="submitProject()">确认创建</button>
+                <button type="button" class="btn-cancel" onclick="closeModal('projectModal')">取消</button>
+                <button type="button" class="btn-submit" onclick="submitProject()">确认创建</button>
             </div>
         </div>
     </div>
@@ -288,69 +108,27 @@
             <h3 class="modal-title">添加巡检周期</h3>
             <div class="form-group">
                 <label>关联桥梁</label>
-                <input type="text" class="form-control" value="武汉长江大桥" disabled style="opacity: 0.6;">
+                <input type="text" class="form-control" id="cycleBridgeName" disabled style="opacity: 0.6;">
+                <input type="hidden" id="cycleProjectId" value="">
             </div>
             <div class="form-group">
-                <label>巡检日期</label>
-                <input type="date" class="form-control" id="c_date">
+                <label>开始日期</label>
+                <div class="date-field-wrapper" id="cycleStartWrap"></div>
+            </div>
+            <div class="form-group">
+                <label>结束日期</label>
+                <div class="date-field-wrapper" id="cycleEndWrap"></div>
             </div>
             <div class="modal-actions">
-                <button class="btn-cancel" onclick="closeModal('cycleModal')">取消</button>
-                <button class="btn-submit" onclick="submitCycle()">生成巡检任务</button>
+                <button type="button" class="btn-cancel" onclick="closeModal('cycleModal')">取消</button>
+                <button type="button" class="btn-submit" id="btnSubmitCycle">生成巡检任务</button>
             </div>
         </div>
     </div>
 
-    <script>
-        // 弹窗控制函数
-        function openModal(id) { document.getElementById(id).classList.add('active'); }
-        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
-
-        // 模拟提交：新建桥梁项目
-        function submitProject() {
-            const name = document.getElementById('p_name').value;
-            if(!name) { alert('请输入桥梁名称！'); return; }
-            
-            // 动态往左侧列表里插入一个新的文件夹节点
-            const list = document.getElementById('projectList');
-            const newFolder = document.createElement('div');
-            newFolder.className = 'folder-item';
-            newFolder.innerHTML = `
-                <div class="folder-icon">📁</div>
-                <div class="folder-name">${name}</div>
-            `;
-            // 插在最前面
-            list.insertBefore(newFolder, list.children[1]); 
-
-            closeModal('projectModal');
-            // 清空表单
-            document.getElementById('p_name').value = '';
-            document.getElementById('p_addr').value = '';
-            document.getElementById('p_unit').value = '';
-            document.getElementById('p_remark').value = '';
-        }
-
-        // 模拟提交：新建巡检周期
-        function submitCycle() {
-            const dateStr = document.getElementById('c_date').value;
-            if(!dateStr) { alert('请选择巡检日期！'); return; }
-
-            // 动态往右侧网格里插入一个新的周期卡片
-            const grid = document.getElementById('cyclesGrid');
-            const newCard = document.createElement('div');
-            newCard.className = 'cycle-card';
-            newCard.innerHTML = `
-                <div class="cycle-icon">📝</div>
-                <div class="cycle-date">${dateStr}</div>
-                <div class="cycle-status status-pending">待上传影像</div>
-                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--secondary-color);">点此进入检测中心 >></div>
-            `;
-            // 插在最前面
-            grid.insertBefore(newCard, grid.firstChild);
-
-            closeModal('cycleModal');
-        }
-    </script>
+    <script src="../js/toast.js"></script>
+    <script src="../js/calendar-picker.js"></script>
+    <script src="../js/project.js"></script>
 </body>
 
 </html>

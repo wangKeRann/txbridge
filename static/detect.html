@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>图像与视频检测 - 智能桥梁监测</title>
     <link rel="stylesheet" href="../css/detect.css">
+    <link rel="stylesheet" href="../css/toast.css">
 </head>
 
 <body>
@@ -19,34 +20,24 @@
 
     <div class="app-container">
         
-        <aside class="sidebar glass-panel">
-
+        <aside class="sidebar glass-panel" id="detectSidebar">
+            <form id="detectSidebarForm" action="javascript:void(0);" method="get" style="display:contents;">
+            <div class="control-group">
+                <div class="group-title">项目与周期</div>
+                <select class="custom-select" id="projectSelect" style="margin-bottom:0.5rem;">
+                    <option value="">加载中...</option>
+                </select>
+                <select class="custom-select" id="cycleSelect" disabled style="margin-bottom:0;">
+                    <option value="">先选择项目</option>
+                </select>
+            </div>
             <div class="control-group">
                 <div class="group-title">文件导入模块</div>
                 <div class="radio-group">
                     <label class="radio-label"><input type="radio" name="fileType" checked> 单张图片</label>
-                    <label class="radio-label"><input type="radio" name="fileType"> 图片文件夹</label>
-                    <label class="radio-label"><input type="radio" name="fileType"> 视频文件</label>
                 </div>
-                <button class="action-btn" onclick="alert('触发文件选择弹窗')">选择并上传文件</button>
-            </div>
-
-            <div class="control-group">
-                <div class="group-title">检测阈值设置</div>
-                <div class="slider-container">
-                    <div class="slider-header">
-                        <span>置信度阈值 (Confidence)</span>
-                        <span id="confValue">0.50</span>
-                    </div>
-                    <input type="range" id="confSlider" min="0" max="1" step="0.01" value="0.50">
-                </div>
-                <div class="slider-container">
-                    <div class="slider-header">
-                        <span>IoU 阈值</span>
-                        <span id="iouValue">0.45</span>
-                    </div>
-                    <input type="range" id="iouSlider" min="0" max="1" step="0.01" value="0.45">
-                </div>
+                <input type="file" id="fileInput" accept="image/*" style="display:none;">
+                <button type="button" class="action-btn" id="btnSelectFile">选择并上传文件</button>
             </div>
 
             <div class="control-group" style="border:none; flex: 1;">
@@ -57,7 +48,8 @@
                 </div>
             </div>
 
-            <button class="start-btn" id="startDetectBtn">开始智能检测</button>
+            <button type="button" class="start-btn" id="startDetectBtn">开始智能检测</button>
+            </form>
         </aside>
 
         <main class="main-workspace">
@@ -65,9 +57,9 @@
             <div class="image-display-area">
                 <div class="image-box glass-panel">
                     <div class="box-title">原始画面 (Original)</div>
-                    <div class="image-placeholder">
+                    <div class="image-placeholder" id="originalPlaceholder">
                         <span style="font-size: 3rem; opacity: 0.5;">🖼️</span>
-                        </div>
+                    </div>
                 </div>
                 <div class="image-box glass-panel">
                     <div class="box-title">识别画面 (Detection Result)</div>
@@ -92,26 +84,10 @@
                                 <th>置信度</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr>
-                                <td>01</td>
-                                <td>bridge_crack_001.jpg</td>
-                                <td><span style="color:#f38ba8;">横向裂缝</span></td>
-                                <td>长:120, 宽:5, 面积:600</td>
-                                <td>高危</td>
-                                <td>0.92</td>
-                            </tr>
-                            <tr>
-                                <td>02</td>
-                                <td>bridge_crack_001.jpg</td>
-                                <td><span style="color:#f9e2af;">混凝土剥落</span></td>
-                                <td>面积: 1540</td>
-                                <td>中等</td>
-                                <td>0.85</td>
-                            </tr>
+                        <tbody id="resultTableBody">
                             <tr>
                                 <td colspan="6" style="text-align: center; color: rgba(255,255,255,0.3); padding: 2rem;">
-                                    暂无更多检测数据...
+                                    暂无检测数据，请先选择项目/周期并上传图片进行检测
                                 </td>
                             </tr>
                         </tbody>
@@ -137,6 +113,7 @@
             <p style="opacity: 0.7; font-size: 0.8rem;">（当前为示例文案，可接入后端对话接口。）</p>
         </div>
     </div>
+    <script src="../js/toast.js"></script>
     <script src="../js/detect.js"></script>
 </body>
 

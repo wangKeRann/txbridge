@@ -1,0 +1,166 @@
+/* 下拉式日期选择器 - 标准日历风格 */
+.date-dropdown-input {
+    width: 100%;
+    padding: 0.7rem 1rem;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: #cdd6f4;
+    font-size: 0.95rem;
+    cursor: pointer;
+    outline: none;
+}
+
+.date-dropdown-input::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.date-dropdown-input:focus {
+    border-color: #cba6f7;
+}
+
+.cal-dropdown-panel {
+    background: rgba(30, 30, 46, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    min-width: 260px;
+}
+
+.cal-dropdown-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.cal-nav {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #cdd6f4;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.cal-nav:hover {
+    background: rgba(203, 166, 247, 0.2);
+    border-color: #cba6f7;
+    color: #cba6f7;
+}
+
+.cal-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #fff;
+}
+
+.cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    margin-bottom: 6px;
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.5);
+    text-align: center;
+}
+
+.cal-dropdown-panel .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.cal-day {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    color: #cdd6f4;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.cal-day.cal-empty {
+    visibility: hidden;
+}
+
+.cal-day:not(.cal-empty):not(.cal-disabled):hover {
+    background: rgba(137, 180, 250, 0.25);
+    color: #89b4fa;
+}
+
+.cal-day.cal-today {
+    border: 1px solid rgba(137, 180, 250, 0.6);
+    color: #89b4fa;
+}
+
+.cal-day.cal-selected {
+    background: linear-gradient(135deg, rgba(203, 166, 247, 0.6), rgba(137, 180, 250, 0.6));
+    color: #fff;
+}
+
+.cal-day.cal-disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* 日期选择行布局 */
+.date-fields-row {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.date-field-group {
+    flex: 1;
+}
+
+.date-field-group label {
+    display: block;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.6);
+    margin-bottom: 6px;
+}
+
+.date-field-wrapper {
+    position: relative;
+}
+
+/* 周期卡片删除按钮 */
+.cycle-card {
+    position: relative;
+}
+
+.cycle-card .cycle-delete-btn {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: rgba(243, 139, 168, 0.2);
+    color: #f38ba8;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    opacity: 0.7;
+    transition: all 0.2s;
+}
+
+.cycle-card .cycle-delete-btn:hover {
+    opacity: 1;
+    background: rgba(243, 139, 168, 0.4);
+}

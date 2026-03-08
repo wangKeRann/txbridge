@@ -1,0 +1,151 @@
+/* ================= 巡检项目管理 - 页面样式 ================= */
+/* 全局与变量 */
+:root {
+    --primary-color: #cba6f7;
+    --secondary-color: #89b4fa;
+    --text-color: #cdd6f4;
+    --bg-color-1: #11111b;
+    --glass-bg: rgba(30, 30, 46, 0.45);
+    --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+    --frosted-blur: 16px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+
+body {
+    background-color: var(--bg-color-1);
+    color: var(--text-color);
+    height: 100vh;
+    overflow: hidden;
+    background: radial-gradient(circle at bottom left, #1e1e2e, #11111b);
+}
+
+/* 顶部导航 */
+.top-nav {
+    position: fixed; top: 0; left: 0; width: 100%; height: 60px;
+    background: rgba(17, 17, 27, 0.8);
+    backdrop-filter: blur(10px);
+    display: flex; align-items: center; padding: 0 2rem;
+    border-bottom: var(--glass-border); z-index: 100;
+}
+.back-btn { color: var(--text-color); text-decoration: none; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; transition: color 0.3s; }
+.back-btn:hover { color: var(--primary-color); }
+
+/* 主布局 */
+.app-container {
+    display: flex; width: 100%; height: calc(100vh - 60px);
+    margin-top: 60px; padding: 1.5rem; gap: 1.5rem;
+}
+
+.glass-panel {
+    background: var(--glass-bg); border: var(--glass-border);
+    border-radius: 16px; backdrop-filter: blur(var(--frosted-blur));
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+/* 左侧桥梁项目列表 (文件夹视图) */
+.sidebar {
+    width: 300px; min-width: 300px;
+    display: flex; flex-direction: column; padding: 1.5rem;
+}
+
+.section-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1.5rem;
+}
+.section-title { font-size: 1.1rem; font-weight: 600; color: #fff; }
+
+.btn-add {
+    background: rgba(203, 166, 247, 0.15); border: 1px solid var(--primary-color);
+    color: var(--primary-color); padding: 0.4rem 0.8rem; border-radius: 8px;
+    cursor: pointer; transition: all 0.3s; font-size: 0.9rem; display: flex; align-items: center; gap: 5px;
+}
+.btn-add:hover { background: var(--primary-color); color: #111; box-shadow: 0 0 15px rgba(203,166,247,0.4); }
+
+.project-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.8rem; }
+
+.folder-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 1rem; border-radius: 10px; cursor: pointer;
+    background: rgba(255,255,255,0.03); border: 1px solid transparent;
+    transition: all 0.2s;
+    user-select: none;
+}
+.folder-item:hover { background: rgba(255,255,255,0.08); }
+.folder-item.active {
+    background: rgba(137, 180, 250, 0.15); border-color: var(--secondary-color);
+}
+.folder-icon { font-size: 1.5rem; }
+.folder-name { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.folder-meta { font-size: 0.75rem; color: rgba(255,255,255,0.4); }
+
+/* 右侧主工作区 (桥梁详情与周期管理) */
+.main-workspace {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+}
+
+.bridge-info-card {
+    padding: 2rem; border-bottom: var(--glass-border);
+    background: linear-gradient(to right, rgba(0,0,0,0.2), transparent);
+}
+.bridge-title-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+.bridge-name { font-size: 2rem; color: #fff; margin-bottom: 0.5rem; }
+.bridge-tags { display: flex; gap: 10px; }
+.tag { background: rgba(137,180,250,0.2); color: var(--secondary-color); padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; border: 1px solid var(--secondary-color); }
+
+.info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
+.info-item .label { color: rgba(255,255,255,0.5); font-size: 0.85rem; margin-bottom: 4px; }
+.info-item .value { color: #cdd6f4; font-size: 1rem; }
+
+/* 巡检周期网格区 */
+.cycles-container {
+    padding: 2rem; flex: 1; overflow-y: auto;
+}
+.cycles-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+
+.cycles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.5rem; }
+
+.cycle-card {
+    background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 12px; padding: 1.5rem; transition: all 0.3s; cursor: pointer;
+    position: relative; overflow: hidden;
+}
+.cycle-card:hover { transform: translateY(-5px); border-color: var(--secondary-color); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+.cycle-icon { font-size: 2rem; margin-bottom: 1rem; }
+.cycle-date { font-size: 1.2rem; color: #fff; font-weight: bold; margin-bottom: 0.5rem; }
+.cycle-status { font-size: 0.85rem; display: inline-block; padding: 3px 8px; border-radius: 4px; }
+.status-done { background: rgba(166,227,161,0.2); color: #a6e3a1; }
+.status-pending { background: rgba(249,226,175,0.2); color: #f9e2af; }
+
+/* 弹窗 (Modal) 表单 */
+.modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px);
+    display: flex; justify-content: center; align-items: center;
+    z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+}
+.modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+.modal-box {
+    width: 450px; background: rgba(30, 30, 46, 0.85); border: 1px solid rgba(203, 166, 247, 0.3);
+    border-radius: 16px; padding: 2rem; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    transform: translateY(20px); transition: transform 0.3s;
+}
+.modal-overlay.active .modal-box { transform: translateY(0); }
+
+.modal-title { font-size: 1.4rem; color: #fff; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.5rem; }
+
+.form-group { margin-bottom: 1.2rem; }
+.form-group label { display: block; font-size: 0.85rem; color: rgba(255,255,255,0.6); margin-bottom: 6px; }
+.form-control {
+    width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+    color: #fff; padding: 0.8rem 1rem; border-radius: 8px; outline: none; transition: border 0.3s;
+}
+.form-control:focus { border-color: var(--primary-color); box-shadow: 0 0 10px rgba(203,166,247,0.2); }
+textarea.form-control { resize: vertical; min-height: 80px; }
+
+.modal-actions { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem; }
+.btn-cancel { background: transparent; border: none; color: rgba(255,255,255,0.5); cursor: pointer; padding: 0.5rem 1rem; }
+.btn-cancel:hover { color: #fff; }
+.btn-submit { background: var(--primary-color); border: none; color: #111; font-weight: bold; padding: 0.6rem 1.5rem; border-radius: 8px; cursor: pointer; }
+.btn-submit:hover { box-shadow: 0 0 15px rgba(203,166,247,0.5); }
