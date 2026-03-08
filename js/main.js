@@ -1,4 +1,65 @@
-// 0. 背景图片网格（完美对齐的无缝滚动版本）
+// 0. 登录模块
+const LOGIN_USER = 'admin';
+const LOGIN_PASS = 'admin123';
+const LOGIN_KEY = 'bridge_platform_logged_in';
+
+const loginOverlay = document.getElementById('loginOverlay');
+const loginForm = document.getElementById('loginForm');
+const loginError = document.getElementById('loginError');
+
+const authButton = document.getElementById('authButton');
+const authButtonText = document.getElementById('authButtonText');
+const authIcon = authButton.querySelector('.auth-icon');
+
+function updateAuthButton(isLoggedIn) {
+    if (isLoggedIn) {
+        authButtonText.textContent = '退出';
+        authIcon.innerHTML = '<path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>';
+    } else {
+        authButtonText.textContent = '登录';
+        authIcon.innerHTML = '<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>';
+    }
+}
+
+function hideLoginOverlay() {
+    loginOverlay.classList.add('hidden');
+    sessionStorage.setItem(LOGIN_KEY, 'true');
+    updateAuthButton(true);
+}
+
+function showLoginOverlay() {
+    loginOverlay.classList.remove('hidden');
+    sessionStorage.removeItem(LOGIN_KEY);
+    updateAuthButton(false);
+}
+
+// 若已登录过（同会话内），直接隐藏遮罩并更新按钮
+if (sessionStorage.getItem(LOGIN_KEY) === 'true') {
+    loginOverlay.classList.add('hidden');
+    updateAuthButton(true);
+} else {
+    updateAuthButton(false);
+}
+
+authButton.addEventListener('click', () => {
+    if (sessionStorage.getItem(LOGIN_KEY) === 'true') {
+        showLoginOverlay();
+    }
+});
+
+loginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    loginError.textContent = '';
+    if (username === LOGIN_USER && password === LOGIN_PASS) {
+        hideLoginOverlay();
+    } else {
+        loginError.textContent = '账号或密码错误，请重试';
+    }
+});
+
+// 1. 背景图片网格（完美对齐的无缝滚动版本）
 const scrollingBg = document.querySelector('.scrolling-bg');
 
 if (scrollingBg) {
@@ -47,7 +108,7 @@ const moduleColors = {
     'default': '203, 166, 247', // 基础紫
     'project': '166, 227, 161', // 管理 - 绿
     'detect':  '243, 139, 168', // 检测 - 红
-    'history': '249, 226, 175', // 历史 - 黄
+    'workorder': '249, 226, 175', // 工单派发 - 黄
     'recheck': '137, 180, 250'  // 复检 - 蓝
 };
 
@@ -101,7 +162,15 @@ document.getElementById('reportButton').addEventListener('click', () => {
     alert("即将打开：综合数据分析报告面板");
 });
 
-// 首页卡片跳转：图像与视频检测 -> static/detect.html
+// 首页卡片跳转：巡检项目管理 -> static/project.html
+const projectCard = document.querySelector('.nav-card[data-module="project"]');
+if (projectCard) {
+    projectCard.addEventListener('click', () => {
+        window.location.href = './static/project.html';
+    });
+}
+
+// 首页卡片跳转：桥梁病害检测 -> static/detect.html
 const detectCard = document.querySelector('.nav-card[data-module="detect"]');
 if (detectCard) {
     detectCard.addEventListener('click', () => {

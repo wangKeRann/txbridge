@@ -11,19 +11,38 @@
 
 <body>
 
+    <!-- 登录遮罩层：默认隐藏，仅未登录时由脚本显示，避免返回时闪现 -->
+    <div id="loginOverlay" class="login-overlay hidden">
+        <div class="login-box">
+            <h2 class="login-title">智慧桥梁健康监测平台</h2>
+            <p class="login-subtitle">请先登录以继续使用</p>
+            <form id="loginForm" class="login-form">
+                <div class="login-field">
+                    <label for="loginUsername">账号</label>
+                    <input type="text" id="loginUsername" placeholder="请输入账号" autocomplete="username" required>
+                </div>
+                <div class="login-field">
+                    <label for="loginPassword">密码</label>
+                    <input type="password" id="loginPassword" placeholder="请输入密码" autocomplete="current-password" required>
+                </div>
+                <p id="loginError" class="login-error"></p>
+                <button type="submit" class="login-btn">登 录</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        (function(){var o=document.getElementById('loginOverlay');if(sessionStorage.getItem('bridge_platform_logged_in')!=='true')o.classList.remove('hidden');})();
+    </script>
+
     <div class="scrolling-bg"></div>
     <div class="bg-overlay"></div>
 
     <div id="trail-container"></div>
 
     <div class="corner-buttons">
-        <a class="corner-button" id="loginButton" href="#">
-            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-            <span>登录</span>
-        </a>
-        <button id="aboutButton" class="corner-button">
-            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-            <span>关于</span>
+        <button type="button" class="corner-button" id="authButton">
+            <svg class="auth-icon" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            <span id="authButtonText">登录</span>
         </button>
         <button id="reportButton" class="corner-button btn-report">
             <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
@@ -33,8 +52,8 @@
 
     <div class="main-content">
         <div class="header-titles">
-            <h1 class="main-title">智能桥梁健康监测平台</h1>
-            <p class="subtitle">AI辅助 · 目标检测 · 无人机协同</p>
+            <h1 class="main-title">智慧桥梁健康监测与养护平台</h1>
+            <p class="subtitle">空地协同 · 病害监测 · 高效养护</p>
         </div>
 
         <div class="cards-container" id="cardsContainer">
@@ -49,16 +68,16 @@
             <div class="nav-card" data-module="detect">
                 <div class="card-content">
                     <div class="card-icon">👁️</div>
-                    <h3 class="card-title">图像与视频检测</h3>
+                    <h3 class="card-title">桥梁病害检测</h3>
                     <p class="card-desc">上传多源影像资料，AI实时提取病害参数并生成分割对比图。</p>
                 </div>
             </div>
 
-            <div class="nav-card" data-module="history">
+            <div class="nav-card" data-module="workorder">
                 <div class="card-content">
-                    <div class="card-icon">🔍</div>
-                    <h3 class="card-title">历史记录检索</h3>
-                    <p class="card-desc">多维度模糊搜索检测记录，追踪桥梁病害的历史演变趋势。</p>
+                    <div class="card-icon">📋</div>
+                    <h3 class="card-title">维修工单派发</h3>
+                    <p class="card-desc">根据检测结果创建维修工单，派发给养护人员，跟踪处理进度。</p>
                 </div>
             </div>
 
