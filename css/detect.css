@@ -142,8 +142,46 @@
             letter-spacing: 1px;
         }
 
-        /* 自定义下拉框 & 按钮 */
-        .custom-select, .action-btn {
+        /* 自定义下拉框（项目/周期）- 优化样式 */
+        .custom-select {
+            width: 100%;
+            padding: 0.75rem 2.5rem 0.75rem 1rem;
+            font-size: 0.95rem;
+            color: #e2e8f0;
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.6), rgba(15, 23, 42, 0.85));
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 10px;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1.1rem;
+        }
+        .custom-select:hover {
+            border-color: rgba(96, 165, 250, 0.5);
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.9));
+        }
+        .custom-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
+        }
+        .custom-select option {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 0.5rem;
+        }
+        .custom-select:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            border-color: rgba(148, 163, 184, 0.15);
+        }
+
+        /* 侧栏按钮（与下拉框区分） */
+        .action-btn {
             width: 100%;
             background: rgba(0,0,0,0.2);
             border: 1px solid rgba(255,255,255,0.1);
@@ -153,7 +191,6 @@
             outline: none;
             transition: border 0.3s;
         }
-        .custom-select:focus { border-color: var(--primary-color); }
         
         .radio-group {
             display: flex;

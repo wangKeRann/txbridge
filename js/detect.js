@@ -169,11 +169,12 @@ startBtn.addEventListener('click', async (e) => {
         fd.append('confidence', 0.5);
         fd.append('iou', 0.45);
 
-        // 输出模式：Box / Mask -> op=1 / op=2 传后端
+        // 输出模式：Mask / Box -> op=1 / op=2 传后端
         const outModeRadio = document.querySelector('input[name="outMode"]:checked');
-        let op = 1; // 默认矩形框
+        // 约定：op=1 -> Mask（分割），op=2 -> Box（矩形框）
+        let op = 2; // 默认矩形框 Box
         if (outModeRadio && outModeRadio.value === 'mask') {
-            op = 2;
+            op = 1;
         }
         fd.append('op', op);
 

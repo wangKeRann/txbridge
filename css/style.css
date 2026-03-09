@@ -349,10 +349,17 @@ body {
 }
 
 .card-icon {
-    /* 图标可以稍微放大一些，作为修长卡片的视觉重心 */
-    font-size: 4.5rem; 
+    /* 图标作为修长卡片的视觉重心 */
     margin-bottom: 2rem;
     transition: transform 0.4s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.card-icon img {
+    width: 5.5rem;
+    height: 5.5rem;
+    object-fit: contain;
 }
 .nav-card:hover .card-icon { transform: scale(1.15) translateY(-8px); }
 
