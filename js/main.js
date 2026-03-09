@@ -65,12 +65,12 @@ const scrollingBg = document.querySelector('.scrolling-bg');
 if (scrollingBg) {
     // 这里放多张背景图片（可以换成你自己的古代物理/桥梁相关图片）
     const bgImages = [
-        'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1500534314211-0a24cd03f2c0?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1489515217757-5fd1be406fef?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1449157291145-7efd050a4d0e?auto=format&fit=crop&q=80&w=800',
-        'https://images.unsplash.com/photo-1526498460520-4c246339dccb?auto=format&fit=crop&q=80&w=800'
+        'sources/images/bg_index/1.png',
+        'sources/images/bg_index/2.png',
+        'sources/images/bg_index/3.png',
+        'sources/images/bg_index/4.png',
+        'sources/images/bg_index/5.png',
+        'sources/images/bg_index/6.png'
     ];
 
     // 核心：列数必须是 bgImages 长度（6）的整数倍，保证每一行的图片排列顺序完全一致！

@@ -1,9 +1,9 @@
 /* ================= 变量定义 ================= */
 :root {
-    --primary-color: #cba6f7;
-    --secondary-color: #89b4fa;
-    --text-color: #cdd6f4;
-    --bg-color-1: #11111b;
+    --primary-color: #60a5fa;      /* 明亮主蓝色 */
+    --secondary-color: #38bdf8;    /* 辅助蓝青色 */
+    --text-color: #e5f0ff;         /* 稍微更亮的文字色 */
+    --bg-color-1: #02081f;         /* 再稍微提亮一点的深蓝背景 */
     --border-radius: 20px;
     --transition-time: 0.3s;
     --frosted-blur: 16px;
@@ -27,7 +27,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(17, 17, 27, 0.92);
+    background: rgba(10, 20, 55, 0.82);
     backdrop-filter: blur(12px);
     transition: opacity 0.4s ease, visibility 0.4s ease;
 }
@@ -39,7 +39,7 @@
 }
 
 .login-box {
-    background: rgba(30, 30, 46, 0.7);
+    background: rgba(15, 23, 60, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: var(--border-radius);
     padding: 2.5rem 3rem;
@@ -116,7 +116,7 @@
 
 .login-btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(203, 166, 247, 0.4);
+    box-shadow: 0 6px 20px rgba(96, 165, 250, 0.5);
 }
 
 body {
@@ -142,7 +142,7 @@ body {
     flex-wrap: wrap;
     align-content: flex-start;
     
-    opacity: 0.7; /* 提高透明度，让背景更清晰 */
+    opacity: 0.85; /* 再提高透明度，让背景更通透更明亮 */
     z-index: -2;
     animation: scrollBackground 60s linear infinite;
 }
@@ -177,7 +177,7 @@ body {
 .bg-overlay {
     position: fixed;
     top: 0; left: 0; width: 100vw; height: 100vh;
-    background: radial-gradient(circle at center, transparent 0%, var(--bg-color-1) 80%);
+    background: radial-gradient(circle at center, transparent 0%, var(--bg-color-1) 70%);
     z-index: -1;
 }
 
@@ -234,7 +234,7 @@ body {
     padding: 0.6rem 1.2rem;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 12px;
-    background: rgba(49, 50, 68, 0.4);
+    background: rgba(15, 23, 42, 0.6);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
@@ -254,14 +254,14 @@ body {
 
 /* 数据报告专属高亮样式 */
 .btn-report {
-    background: rgba(203, 166, 247, 0.15);
-    border-color: rgba(203, 166, 247, 0.4);
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.45);
     color: #fff;
     font-weight: 600;
 }
 .btn-report:hover {
-    background: rgba(203, 166, 247, 0.3);
-    border-color: var(--primary-color);
+    background: rgba(56, 189, 248, 0.3);
+    border-color: var(--secondary-color);
 }
 
 .corner-button svg { width: 18px; height: 18px; fill: currentColor; }
@@ -288,7 +288,7 @@ body {
     color: #fff;
     margin-bottom: 0.8rem;
     letter-spacing: 2px;
-    text-shadow: 0 0 20px rgba(203, 166, 247, 0.4);
+    text-shadow: 0 0 24px rgba(96, 165, 250, 0.6);
 }
 
 .subtitle {
@@ -311,14 +311,14 @@ body {
 /* ================= 竖向修长磨砂卡片 ================= */
 .nav-card {
     position: relative;
-    background: rgba(30, 30, 46, 0.4);
+    background: rgba(15, 23, 42, 0.4);
     border-radius: var(--border-radius);
     padding: 3rem 2rem; /* 增加上下内边距，拉长卡片 */
     text-align: center;
     border: 1px solid rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(var(--frosted-blur));
     -webkit-backdrop-filter: blur(var(--frosted-blur));
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
     cursor: pointer;
     overflow: hidden;
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -333,9 +333,9 @@ body {
 
 .nav-card:hover {
     transform: translateY(-15px); /* 悬浮时向上升起更多，更有立体感 */
-    border-color: rgba(203, 166, 247, 0.6);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
-    background: rgba(30, 30, 46, 0.7);
+    border-color: rgba(96, 165, 250, 0.7);
+    box-shadow: 0 20px 40px rgba(15, 23, 55, 0.7);
+    background: rgba(15, 23, 55, 0.82);
 }
 
 .card-content { 
