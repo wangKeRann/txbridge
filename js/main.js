@@ -177,3 +177,11 @@ if (detectCard) {
         window.location.href = './static/detect.html';
     });
 }
+
+// 首页卡片跳转：人工复检校验 -> static/recheck.html
+const recheckCard = document.querySelector('.nav-card[data-module="recheck"]');
+if (recheckCard) {
+    recheckCard.addEventListener('click', () => {
+        window.location.href = './static/recheck.html';
+    });
+}

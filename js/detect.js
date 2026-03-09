@@ -169,6 +169,14 @@ startBtn.addEventListener('click', async (e) => {
         fd.append('confidence', 0.5);
         fd.append('iou', 0.45);
 
+        // 输出模式：Box / Mask -> op=1 / op=2 传后端
+        const outModeRadio = document.querySelector('input[name="outMode"]:checked');
+        let op = 1; // 默认矩形框
+        if (outModeRadio && outModeRadio.value === 'mask') {
+            op = 2;
+        }
+        fd.append('op', op);
+
         const r = await fetch(API_BASE + '/api/detect', { method: 'POST', body: fd });
         const data = await r.json();
         if (!r.ok) throw new Error(Array.isArray(data.detail) ? (data.detail[0]?.msg || '检测失败') : (data.detail || '检测失败'));

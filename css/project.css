@@ -25,11 +25,68 @@ body {
     position: fixed; top: 0; left: 0; width: 100%; height: 60px;
     background: rgba(10, 15, 40, 0.9);
     backdrop-filter: blur(10px);
-    display: flex; align-items: center; padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 2rem;
     border-bottom: var(--glass-border); z-index: 100;
+    overflow: hidden;
 }
-.back-btn { color: var(--text-color); text-decoration: none; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; transition: color 0.3s; }
+.back-btn {
+    position: absolute;
+    left: 2rem;
+    color: var(--text-color);
+    text-decoration: none;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: color 0.3s;
+}
 .back-btn:hover { color: var(--primary-color); }
+
+.nav-title {
+    position: relative;
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 1.05rem;
+    font-weight: 650;
+    letter-spacing: 1px;
+    user-select: none;
+    pointer-events: none;
+    padding: 0 3.2rem;
+}
+
+/* 标题两侧“射线”科技光效 */
+.nav-title::before,
+.nav-title::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 190px;
+    height: 2px;
+    opacity: 0.95;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.95), transparent);
+    filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.65));
+}
+.nav-title::before {
+    left: -205px;
+    transform: translateY(-50%) rotate(12deg);
+}
+.nav-title::after {
+    right: -205px;
+    transform: translateY(-50%) rotate(-12deg);
+}
+
+@media (max-width: 520px) {
+    .top-nav { padding: 0 1rem; }
+    .back-btn { left: 1rem; }
+    .nav-title { font-size: 1rem; padding: 0 2.4rem; }
+    .nav-title::before,
+    .nav-title::after { width: 130px; }
+    .nav-title::before { left: -150px; }
+    .nav-title::after { right: -150px; }
+}
 
 /* 主布局 */
 .app-container {

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人工复检校验 - 智能桥梁监测</title>
+    <!-- 复用检测页的整体布局与毛玻璃风格 -->
+    <link rel="stylesheet" href="../css/detect.css">
+    <!-- 本页专属 3D 对比样式 -->
+    <link rel="stylesheet" href="../css/recheck.css">
+    <link rel="stylesheet" href="../css/toast.css">
+</head>
+
+<body>
+
+    <nav class="top-nav">
+        <a href="../index.html" class="back-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <path
+                    d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+            </svg>
+            返回导航中心
+        </a>
+        <div class="nav-title">人工复检校验</div>
+    </nav>
+
+    <div class="app-container">
+
+        <aside class="sidebar glass-panel" id="recheckSidebar">
+            <form id="recheckSidebarForm" action="javascript:void(0);" method="get" style="display:contents;">
+                <div class="control-group">
+                    <div class="group-title">项目与巡检周期</div>
+                    <select class="custom-select" id="projectSelect" style="margin-bottom:0.5rem;">
+                        <option value="">加载中...</option>
+                    </select>
+                    <select class="custom-select" id="cycleSelect" disabled style="margin-bottom:0;">
+                        <option value="">先选择项目</option>
+                    </select>
+                    <p class="hint-text">
+                        仅展示已产生检测结果的周期，可从中选择进行人工复检比对。
+                    </p>
+                </div>
+
+                <div class="control-group" style="border:none; margin-bottom:0;">
+                    <div class="group-title">缩略图快速跳转</div>
+                    <div class="thumb-list" id="thumbList">
+                        <div class="thumb-empty">请选择项目与周期后，将在此展示该周期内的病害缩略图</div>
+                    </div>
+                </div>
+            </form>
+        </aside>
+
+        <main class="main-workspace">
+
+            <section class="viewer-header glass-panel">
+                <div class="viewer-info">
+                    <div class="viewer-title" id="viewerTitle">请选择项目与巡检周期</div>
+                    <div class="viewer-meta" id="viewerMeta"></div>
+                </div>
+            </section>
+
+            <section class="compare-area glass-panel">
+                <div class="compare-inner">
+                    <div class="compare-card before-card">
+                        <div class="box-title">检测前画面 (Original)</div>
+                        <div class="image-placeholder" id="beforePlaceholder">
+                            <span style="opacity:0.5;">请先在左侧选择项目与周期</span>
+                        </div>
+                    </div>
+                    <div class="compare-card after-card">
+                        <div class="box-title">检测后画面 (Result)</div>
+                        <div class="image-placeholder" id="afterPlaceholder">
+                            <span style="opacity:0.5;">选择有检测结果的周期后，将在此展示 AI 识别结果</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="../js/toast.js"></script>
+    <script src="../js/recheck.js"></script>
+</body>
+
+</html>
+
