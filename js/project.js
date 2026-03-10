@@ -2,7 +2,8 @@
  * 巡检项目管理页 - 逻辑
  * 依赖: toast.js, calendar-picker.js (createDateDropdown, showToast, showConfirm)
  */
-const API_BASE = 'http://127.0.0.1:8080';
+/** API 基础地址，由 config.js 统一配置 */
+const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 let currentProjectId = null;
 
 function computeBridgeTags(project) {

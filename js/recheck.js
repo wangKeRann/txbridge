@@ -1,5 +1,6 @@
 /* 人工复检校验页 - 查看检测前 vs 检测后对比图 */
-const API_BASE = 'http://127.0.0.1:8080';
+/** API 基础地址，由 config.js 统一配置 */
+const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 
 let projectsData = [];
 let currentResults = [];

@@ -1,5 +1,6 @@
 /* 桥梁病害检测页 - 对接 FastAPI 后端 */
-const API_BASE = 'http://127.0.0.1:8080';
+/** API 基础地址，由 config.js 统一配置 */
+const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 let projectsData = [];
 let selectedFile = null;
 
