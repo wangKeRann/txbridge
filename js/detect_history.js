@@ -17,17 +17,25 @@
     }
 
     function buildImgCell(item) {
-        const rawUrl = item.raw_url ? (API_BASE + item.raw_url) : '';
-        const resultUrl = item.result_url ? (API_BASE + item.result_url) : '';
+        const rawUrl = toAbsUrl(item.raw_url);
+        const resultUrl = toAbsUrl(item.result_url);
         const thumb = resultUrl || rawUrl;
         if (!thumb) return '<span style="opacity:0.6;">无图像</span>';
         return `<img src="${thumb}" alt="检测结果" style="width:80px;height:60px;object-fit:cover;border-radius:4px;">`;
     }
 
+    function toAbsUrl(maybeUrl) {
+        const u = String(maybeUrl ?? '').trim();
+        if (!u) return '';
+        if (/^https?:\/\//i.test(u)) return u;
+        if (u.startsWith('/')) return API_BASE + u;
+        return API_BASE + '/' + u;
+    }
+
     function renderPreview(item) {
         if (!item || !originalEl || !resultEl) return;
-        const rawUrl = item.raw_url ? (API_BASE + item.raw_url) : '';
-        const resultUrl = item.result_url ? (API_BASE + item.result_url) : '';
+        const rawUrl = toAbsUrl(item.raw_url);
+        const resultUrl = toAbsUrl(item.result_url);
 
         originalEl.innerHTML = rawUrl
             ? `<img src="${rawUrl}" alt="原始图像" style="max-width:100%;max-height:100%;object-fit:contain;">`
@@ -58,13 +66,14 @@
                 ? `<button type="button" class="btn-small" data-work-id="${item.work_order_id}">查看工单</button>`
                 : '<span style="opacity:0.5;">暂无</span>';
             const remarks = item.remarks || '-';
+            const sev = getSeverityLevel(item.severity);
             return `
                 <tr class="result-row" data-idx="${idx}">
                     <td>${idx + 1}</td>
                     <td>${buildImgCell(item)}</td>
                     <td><span style="color:#f38ba8;">${item.defect_type || '-'}</span></td>
                     <td>${item.geom_params || '-'}</td>
-                    <td>${item.severity || '-'}</td>
+                    <td><span class="severity-badge ${sev.cls}">${escapeHtml(sev.label)}</span></td>
                     <td>${item.confidence != null ? item.confidence : '-'}</td>
                     <td>${reviewText}</td>
                     <td>${remarks}</td>
@@ -95,6 +104,24 @@
             if (first) first.classList.add('active');
             renderPreview(items[0]);
         }
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getSeverityLevel(raw) {
+        const s = String(raw ?? '').trim();
+        if (!s) return { label: '-', cls: 'sev-default' };
+        if (s.includes('高') || /high/i.test(s) || s === '3') return { label: s, cls: 'sev-high' };
+        if (s.includes('中') || /medium/i.test(s) || s === '2') return { label: s, cls: 'sev-med' };
+        if (s.includes('轻') || /low/i.test(s) || s === '1') return { label: s, cls: 'sev-low' };
+        return { label: s, cls: 'sev-default' };
     }
 
     async function init() {

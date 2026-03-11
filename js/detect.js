@@ -8,6 +8,7 @@ let batchRunning = false;
 let currentResultRows = [];
 let activeResultIndex = -1;
 let baselineKeys = new Set();
+const pendingRemarkSave = new Map(); // resultId -> timeoutId
 
 function getRowKey(r) {
     if (!r || typeof r !== 'object') return '';
@@ -60,6 +61,61 @@ function isJpegLike(file) {
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function toAbsUrl(maybeUrl) {
+    const u = String(maybeUrl ?? '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    // 兼容后端返回 '/uploads/..' 或 'uploads/..'
+    if (u.startsWith('/')) return API_BASE + u;
+    return API_BASE + '/' + u;
+}
+
+function getSeverityLevel(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return { label: '-', cls: 'sev-default' };
+    // 支持中文/英文/数字分级（容错）
+    if (s.includes('高') || /high/i.test(s) || s === '3') return { label: s, cls: 'sev-high' };
+    if (s.includes('中') || /medium/i.test(s) || s === '2') return { label: s, cls: 'sev-med' };
+    if (s.includes('轻') || /low/i.test(s) || s === '1') return { label: s, cls: 'sev-low' };
+    return { label: s, cls: 'sev-default' };
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function saveRemarks(resultId, remarks) {
+    const url = API_BASE + '/api/detection-results/' + encodeURIComponent(String(resultId));
+    const payload = { remarks: remarks ?? '' };
+
+    async function doReq(method) {
+        const r = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+            const msg = Array.isArray(data.detail)
+                ? (data.detail[0]?.msg || '保存备注失败')
+                : (data.detail || '保存备注失败');
+            throw new Error(msg);
+        }
+        return data;
+    }
+
+    try {
+        return await doReq('PATCH');
+    } catch (_) {
+        return await doReq('PUT');
+    }
 }
 
 function getOpFromUI() {
@@ -120,8 +176,8 @@ async function detectOneFile(file, projectId, cycleId) {
         throw new Error(msg);
     }
 
-    const rawImgUrl = data.raw_url ? (API_BASE + data.raw_url) : '';
-    const resultImgUrl = data.result_url ? (API_BASE + data.result_url) : '';
+    const rawImgUrl = toAbsUrl(data.raw_url);
+    const resultImgUrl = toAbsUrl(data.result_url);
     if (rawImgUrl) {
         originalPlaceholder.innerHTML = `<img src="${rawImgUrl}" alt="原图" style="max-width:100%;max-height:100%;object-fit:contain;">`;
     }
@@ -250,8 +306,8 @@ async function loadCycleResults(cycleId) {
 
 function renderResultToViewer(item) {
     if (!item) return;
-    const rawUrl = item.raw_url ? (API_BASE + item.raw_url) : '';
-    const resultUrl = item.result_url ? (API_BASE + item.result_url) : '';
+    const rawUrl = toAbsUrl(item.raw_url);
+    const resultUrl = toAbsUrl(item.result_url);
 
     originalPlaceholder.innerHTML = rawUrl
         ? `<img src="${rawUrl}" alt="原图" style="max-width:100%;max-height:100%;object-fit:contain;">`
@@ -272,14 +328,26 @@ function renderResultTable(rows) {
             <td>${r.filename}</td>
             <td><span style="color:#f38ba8;">${r.defect_type || '-'}</span></td>
             <td>${r.geom_params || '-'}</td>
-            <td>${r.severity || '-'}</td>
-            <td>${r.confidence || '-'}</td>
+            <td>${(() => { const sev = getSeverityLevel(r.severity); return `<span class="severity-badge ${sev.cls}">${escapeHtml(sev.label)}</span>`; })()}</td>
+            <td>
+                <input
+                    class="remarks-input"
+                    data-result-id="${r.id ?? ''}"
+                    type="text"
+                    placeholder="填写备注..."
+                    value="${escapeHtml(r.remarks || '')}"
+                    style="width:100%; min-width: 160px;"
+                />
+            </td>
         </tr>
     `).join('');
 }
 
 if (resultTableBody) {
     resultTableBody.addEventListener('click', (e) => {
+        if (e.target && (e.target.classList?.contains?.('remarks-input') || e.target.closest?.('.remarks-input'))) {
+            return;
+        }
         const tr = e.target?.closest?.('tr[data-idx]');
         if (!tr) return;
         const idx = parseInt(tr.getAttribute('data-idx'), 10);
@@ -294,6 +362,50 @@ if (resultTableBody) {
 
         renderResultToViewer(currentResultRows[idx]);
     });
+}
+
+if (resultTableBody) {
+    resultTableBody.addEventListener('input', (e) => {
+        const input = e.target;
+        if (!input || !input.classList?.contains?.('remarks-input')) return;
+        const idxStr = input.closest('tr')?.getAttribute('data-idx');
+        const idx = idxStr != null ? parseInt(idxStr, 10) : -1;
+        if (Number.isFinite(idx) && currentResultRows[idx]) {
+            currentResultRows[idx].remarks = input.value;
+        }
+    });
+
+    // 捕获阶段监听 blur，确保 input 失焦能触发
+    resultTableBody.addEventListener('blur', (e) => {
+        const input = e.target;
+        if (!input || !input.classList?.contains?.('remarks-input')) return;
+        const resultId = input.getAttribute('data-result-id');
+        if (!resultId) {
+            showToast('该条记录缺少 id，无法保存备注', { type: 'warning' });
+            return;
+        }
+        const value = input.value || '';
+
+        const prev = pendingRemarkSave.get(resultId);
+        if (prev) clearTimeout(prev);
+
+        const t = setTimeout(async () => {
+            input.disabled = true;
+            input.style.opacity = '0.7';
+            try {
+                await saveRemarks(resultId, value);
+                showToast('备注已保存', { type: 'success' });
+            } catch (err) {
+                console.error(err);
+                showToast(err?.message || '备注保存失败', { type: 'error' });
+            } finally {
+                input.disabled = false;
+                input.style.opacity = '1';
+            }
+        }, 450);
+
+        pendingRemarkSave.set(resultId, t);
+    }, true);
 }
 
 function getFileTypeFromUI() {
