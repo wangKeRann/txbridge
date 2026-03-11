@@ -4,7 +4,7 @@ const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 const projectSelect = document.getElementById('woProjectSelect');
 const cycleSelect = document.getElementById('woCycleSelect');
 const prefillBox = document.getElementById('prefillBox');
-const deadlineInput = document.getElementById('woDeadline');
+const deadlineWrap = document.getElementById('woDeadlineWrap');
 const remarksInput = document.getElementById('woRemarks');
 const btnDispatch = document.getElementById('btnDispatch');
 const candidateBody = document.getElementById('candidateBody');
@@ -13,6 +13,7 @@ const candidateCount = document.getElementById('candidateCount');
 let projectsData = [];
 let candidates = [];
 let preselectedIds = [];
+let deadlinePicker = null;
 
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
@@ -140,7 +141,7 @@ async function dispatchWorkOrder(projectId, cycleId) {
         return;
     }
     const unit = (prefillBox?.dataset?.unit || '').trim();
-    const deadline = (deadlineInput?.value || '').trim();
+    const deadline = (deadlinePicker?.getValue?.() || '').trim();
     const remarks = (remarksInput?.value || '').trim();
     if (!deadline) {
         showToast('请填写要求完成时间', { type: 'warning' });
@@ -181,6 +182,17 @@ async function dispatchWorkOrder(projectId, cycleId) {
 }
 
 async function init() {
+    // 初始化“下拉日历”选择器（与项目页一致）
+    if (deadlineWrap && typeof window.createDateDropdown === 'function') {
+        const today = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const minDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+        deadlinePicker = createDateDropdown(deadlineWrap, {
+            placeholder: '点击选择日期',
+            minDate
+        });
+    }
+
     const params = new URLSearchParams(location.search);
     const urlProjectId = params.get('projectId');
     const urlCycleId = params.get('cycleId');

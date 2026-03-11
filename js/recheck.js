@@ -258,28 +258,29 @@ function renderHighRiskTable() {
         updateSelectedCount();
         return;
     }
-    if (!highRiskItems || highRiskItems.length === 0) {
+    const visible = (highRiskItems || []).filter(x => x && x.work_order_id == null);
+    if (visible.length === 0) {
         highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无已确认高危记录</td></tr>`;
         updateSelectedCount();
         return;
     }
-    highRiskTableBody.innerHTML = highRiskItems.map((item, idx) => {
-        const canSelect = item.work_order_id == null;
+    highRiskTableBody.innerHTML = visible.map((item, idx) => {
+        const canSelect = true;
         const relUrl = item.result_url || item.raw_url;
         const imgUrl = toAbsUrl(relUrl);
         const sev = escapeHtml(item.severity || '-');
-        const wo = item.work_order_id != null ? `已派单#${item.work_order_id}` : '未派单';
+        const wo = '未派单';
         return `
             <tr>
                 <td>
-                    <input type="checkbox" class="hr-check" data-id="${item.id}" ${canSelect ? '' : 'disabled'} />
+                    <input type="checkbox" class="hr-check" data-id="${item.id}" />
                 </td>
                 <td>${idx + 1}</td>
                 <td>${imgUrl ? `<img src="${imgUrl}" alt="">` : '<span style="opacity:0.6;">无图</span>'}</td>
                 <td><span style="color:#f38ba8;">${escapeHtml(item.defect_type || '-')}</span></td>
                 <td>${escapeHtml(item.geom_params || '-')}</td>
                 <td>${sev}</td>
-                <td style="opacity:${item.work_order_id != null ? '0.8' : '1'};">${wo}</td>
+                <td>${wo}</td>
             </tr>
         `;
     }).join('');

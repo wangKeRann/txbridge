@@ -6,6 +6,7 @@
     <title>维修工单派发 - 智能桥梁监测</title>
     <link rel="stylesheet" href="../css/detect.css">
     <link rel="stylesheet" href="../css/toast.css">
+    <link rel="stylesheet" href="../css/calendar-picker.css">
 </head>
 <body>
     <nav class="top-nav">
@@ -35,7 +36,7 @@
                 </div>
                 <div style="margin-top:0.9rem;">
                     <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">要求完成时间</label>
-                    <input class="remarks-input" id="woDeadline" type="date" />
+                    <div id="woDeadlineWrap"></div>
                 </div>
                 <div style="margin-top:0.9rem;">
                     <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">工单备注</label>
@@ -77,6 +78,7 @@
 
     <script src="../js/config.js"></script>
     <script src="../js/toast.js"></script>
+    <script src="../js/calendar-picker.js"></script>
     <script src="../js/work_orders.js"></script>
 </body>
 </html>
