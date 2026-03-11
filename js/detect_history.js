@@ -6,8 +6,13 @@
     const subtitleEl = document.getElementById('historySubtitle');
     const originalEl = document.getElementById('historyOriginalPlaceholder');
     const resultEl = document.getElementById('historyResultPlaceholder');
+    const filterReviewEl = document.getElementById('filterReview');
+    const filterSeverityEl = document.getElementById('filterSeverity');
+    const clearFiltersBtn = document.getElementById('btnClearFilters');
+    const filterCountEl = document.getElementById('filterCount');
 
     let allItems = [];
+    let shownItems = [];
     let activeIndex = -1;
 
     function mapReviewStatus(v) {
@@ -46,7 +51,7 @@
                 <span style="color:#f38ba8;margin-right:0.5rem;">${item.defect_type || '-'}</span>
                 <span style="margin-right:0.5rem;">${item.geom_params || '-'}</span>
                 <span style="margin-right:0.5rem;">等级：${item.severity || '-'}</span>
-                <span>置信度：${item.confidence != null ? item.confidence : '-'}</span>
+                <span style="opacity:0.85;">${mapReviewStatus(item.review_status)}</span>
             </div>
         `;
 
@@ -57,7 +62,7 @@
 
     function renderRows(items) {
         if (!items || items.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:rgba(255,255,255,0.4);">该周期暂无检测记录</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:rgba(255,255,255,0.4);">暂无符合筛选条件的记录</td></tr>';
             return;
         }
         tableBody.innerHTML = items.map((item, idx) => {
@@ -74,36 +79,12 @@
                     <td><span style="color:#f38ba8;">${item.defect_type || '-'}</span></td>
                     <td>${item.geom_params || '-'}</td>
                     <td><span class="severity-badge ${sev.cls}">${escapeHtml(sev.label)}</span></td>
-                    <td>${item.confidence != null ? item.confidence : '-'}</td>
                     <td>${reviewText}</td>
                     <td>${remarks}</td>
                     <td>${workOrderBtn}</td>
                 </tr>
             `;
         }).join('');
-
-        // 绑定行点击事件（高亮 + 右侧预览）
-        tableBody.addEventListener('click', (e) => {
-            const tr = e.target.closest('tr.result-row');
-            if (!tr) return;
-            const idx = parseInt(tr.getAttribute('data-idx'), 10);
-            if (!Number.isFinite(idx) || !allItems[idx]) return;
-            activeIndex = idx;
-            Array.from(tableBody.querySelectorAll('tr.result-row')).forEach(row => {
-                const rIdx = parseInt(row.getAttribute('data-idx'), 10);
-                if (rIdx === activeIndex) row.classList.add('active');
-                else row.classList.remove('active');
-            });
-            renderPreview(allItems[idx]);
-        });
-
-        // 默认选中第一条
-        if (items.length > 0) {
-            activeIndex = 0;
-            const first = tableBody.querySelector('tr.result-row[data-idx="0"]');
-            if (first) first.classList.add('active');
-            renderPreview(items[0]);
-        }
     }
 
     function escapeHtml(str) {
@@ -124,6 +105,61 @@
         return { label: s, cls: 'sev-default' };
     }
 
+    function isReviewed(item) {
+        const v = item?.review_status;
+        // 约定：0/空 = 待复检；1/2 = 已复检
+        if (v === 1 || v === '1' || v === 2 || v === '2') return true;
+        return false;
+    }
+
+    function applyFilters() {
+        const reviewFilter = filterReviewEl ? filterReviewEl.value : 'all';
+        const sevFilter = filterSeverityEl ? filterSeverityEl.value : 'all';
+
+        shownItems = (allItems || []).filter(item => {
+            if (reviewFilter === 'unreviewed' && isReviewed(item)) return false;
+            if (reviewFilter === 'reviewed' && !isReviewed(item)) return false;
+
+            if (sevFilter !== 'all') {
+                const sev = getSeverityLevel(item.severity);
+                if (sevFilter === 'high' && sev.cls !== 'sev-high') return false;
+                if (sevFilter === 'med' && sev.cls !== 'sev-med') return false;
+                if (sevFilter === 'low' && sev.cls !== 'sev-low') return false;
+            }
+            return true;
+        });
+
+        if (filterCountEl) {
+            filterCountEl.textContent = `显示 ${shownItems.length} / ${allItems.length}`;
+        }
+
+        activeIndex = -1;
+        renderRows(shownItems);
+
+        // 默认选中第一条（若有）
+        if (shownItems.length > 0) {
+            activeIndex = 0;
+            const first = tableBody.querySelector('tr.result-row[data-idx="0"]');
+            if (first) first.classList.add('active');
+            renderPreview(shownItems[0]);
+        } else {
+            if (originalEl) originalEl.innerHTML = '<span style="opacity:0.6;">无原始图像</span>';
+            if (resultEl) resultEl.innerHTML = '<span style="opacity:0.6;">无检测结果图像</span>';
+        }
+    }
+
+    function bindFilterEvents() {
+        if (filterReviewEl) filterReviewEl.addEventListener('change', applyFilters);
+        if (filterSeverityEl) filterSeverityEl.addEventListener('change', applyFilters);
+        if (clearFiltersBtn) {
+            clearFiltersBtn.addEventListener('click', () => {
+                if (filterReviewEl) filterReviewEl.value = 'all';
+                if (filterSeverityEl) filterSeverityEl.value = 'all';
+                applyFilters();
+            });
+        }
+    }
+
     async function init() {
         const params = new URLSearchParams(location.search);
         const cycleId = params.get('cycle_id');
@@ -132,7 +168,7 @@
         if (!cycleId) {
             if (subtitleEl) subtitleEl.textContent = '缺少 cycle_id 参数，无法加载记录';
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#f38ba8;">缺少 cycle_id 参数</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#f38ba8;">缺少 cycle_id 参数</td></tr>';
             }
             return;
         }
@@ -151,17 +187,35 @@
                 throw new Error(msg);
             }
             allItems = Array.isArray(data) ? data : [];
-            renderRows(allItems);
+            bindFilterEvents();
+            applyFilters();
         } catch (e) {
             console.error(e);
             if (subtitleEl) subtitleEl.textContent = e.message || '加载失败';
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#f38ba8;">加载历史检测记录失败</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#f38ba8;">加载历史检测记录失败</td></tr>';
             }
             if (window.showToast) {
                 showToast(e.message || '加载历史检测记录失败', { type: 'error' });
             }
         }
+    }
+
+    // 绑定行点击事件（只绑定一次）
+    if (tableBody) {
+        tableBody.addEventListener('click', (e) => {
+            const tr = e.target.closest('tr.result-row');
+            if (!tr) return;
+            const idx = parseInt(tr.getAttribute('data-idx'), 10);
+            if (!Number.isFinite(idx) || !shownItems[idx]) return;
+            activeIndex = idx;
+            Array.from(tableBody.querySelectorAll('tr.result-row')).forEach(row => {
+                const rIdx = parseInt(row.getAttribute('data-idx'), 10);
+                if (rIdx === activeIndex) row.classList.add('active');
+                else row.classList.remove('active');
+            });
+            renderPreview(shownItems[idx]);
+        });
     }
 
     init();

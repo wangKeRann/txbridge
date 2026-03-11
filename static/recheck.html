@@ -53,9 +53,10 @@
 
         <main class="main-workspace">
 
-            <section class="viewer-header glass-panel">
+            <!-- 顶部信息条已简化为空（仅保留占位节点，便于脚本继续复用） -->
+            <section class="viewer-header glass-panel" style="min-height: 24px; padding: 0.6rem 1.5rem;">
                 <div class="viewer-info">
-                    <div class="viewer-title" id="viewerTitle">请选择项目与巡检周期</div>
+                    <div class="viewer-title" id="viewerTitle"></div>
                     <div class="viewer-meta" id="viewerMeta"></div>
                 </div>
             </section>
@@ -74,6 +75,44 @@
                             <span style="opacity:0.5;">选择有检测结果的周期后，将在此展示 AI 识别结果</span>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <section class="recheck-actions glass-panel">
+                <button type="button" class="start-btn" id="btnConfirmHigh" style="padding:0.7rem 1rem; font-size:0.95rem; margin-top:0;">
+                    确认为高危病害
+                </button>
+                <button type="button" class="action-btn btn-misjudge" id="btnConfirmMisjudge" style="width:auto; padding:0.7rem 1rem;">
+                    模型误判
+                </button>
+            </section>
+
+            <section class="data-table-area glass-panel" style="padding: 1.1rem 1.5rem; flex: 1; min-height: 220px;">
+                <div class="group-title" style="margin-bottom: 0; display:flex; justify-content:space-between; align-items:center;">
+                    <span>已确认高危列表（可勾选生成工单）</span>
+                    <button type="button" class="start-btn" id="btnCreateWorkOrder" style="padding:0.65rem 0.95rem; font-size:0.95rem; margin-top:0;">
+                        一键生成工单
+                    </button>
+                </div>
+                <div class="table-wrapper" style="height: calc(100% - 30px);">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:56px;">选择</th>
+                                <th>#</th>
+                                <th>缩略图</th>
+                                <th>缺陷类型</th>
+                                <th>几何参数</th>
+                                <th>危险等级</th>
+                                <th>派单</th>
+                            </tr>
+                        </thead>
+                        <tbody id="highRiskTableBody">
+                            <tr>
+                                <td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </section>
 

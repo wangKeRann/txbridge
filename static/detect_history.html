@@ -38,6 +38,21 @@
                     <span id="historyTitle">周期检测记录</span>
                     <span id="historySubtitle" style="color: rgba(255,255,255,0.6); font-size: 0.85rem;">加载中...</span>
                 </div>
+                <div id="historyFilters" style="display:flex; gap:0.75rem; align-items:center; margin-top:0.9rem; flex-wrap:wrap;">
+                    <select class="custom-select" id="filterReview" style="width: 190px; padding-top:0.55rem; padding-bottom:0.55rem;">
+                        <option value="all">复检：全部</option>
+                        <option value="unreviewed">未复检（待复检）</option>
+                        <option value="reviewed">已复检（非待复检）</option>
+                    </select>
+                    <select class="custom-select" id="filterSeverity" style="width: 190px; padding-top:0.55rem; padding-bottom:0.55rem;">
+                        <option value="all">危险等级：全部</option>
+                        <option value="high">高危</option>
+                        <option value="med">中等</option>
+                        <option value="low">轻微</option>
+                    </select>
+                    <button type="button" class="action-btn" id="btnClearFilters" style="width:auto; padding:0.55rem 0.9rem;">清空筛选</button>
+                    <span id="filterCount" style="margin-left:auto; font-size:0.85rem; color: rgba(255,255,255,0.55);">-</span>
+                </div>
                 <div class="table-wrapper">
                     <table>
                         <thead>
@@ -47,7 +62,6 @@
                                 <th>缺陷类型</th>
                                 <th>几何参数</th>
                                 <th>危险等级</th>
-                                <th>置信度</th>
                                 <th>复核状态</th>
                                 <th>备注</th>
                                 <th>操作</th>
@@ -55,7 +69,7 @@
                         </thead>
                         <tbody id="historyTableBody">
                             <tr>
-                                <td colspan="9" style="text-align:center;color:rgba(255,255,255,0.4);">正在加载历史检测记录...</td>
+                                <td colspan="8" style="text-align:center;color:rgba(255,255,255,0.4);">正在加载历史检测记录...</td>
                             </tr>
                         </tbody>
                     </table>

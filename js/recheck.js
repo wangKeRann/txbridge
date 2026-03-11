@@ -1,9 +1,10 @@
-/* 人工复检校验页 - 查看检测前 vs 检测后对比图 */
+/* 人工复检校验页 - 待复检(status=0) + 提交复检结果 + 高危列表(status=1)联动工单 */
 /** API 基础地址，由 config.js 统一配置 */
-const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
+const API_BASE = window.API_BASE;
 
 let projectsData = [];
-let currentResults = [];
+let pendingItems = []; // status=0
+let highRiskItems = []; // status=1
 let currentIndex = 0;
 
 const projectSelect = document.getElementById('projectSelect');
@@ -15,6 +16,36 @@ const afterPlaceholder = document.getElementById('afterPlaceholder');
 const viewerTitle = document.getElementById('viewerTitle');
 const viewerMeta = document.getElementById('viewerMeta');
 const thumbList = document.getElementById('thumbList');
+const btnConfirmHigh = document.getElementById('btnConfirmHigh');
+const btnConfirmMisjudge = document.getElementById('btnConfirmMisjudge');
+const highRiskTableBody = document.getElementById('highRiskTableBody');
+const btnCreateWorkOrder = document.getElementById('btnCreateWorkOrder');
+
+function toAbsUrl(maybeUrl) {
+    const u = String(maybeUrl ?? '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    if (u.startsWith('/')) return API_BASE + u;
+    return API_BASE + '/' + u;
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function isHighRisk(item) {
+    const s = String(item?.severity ?? '').trim();
+    if (!s) return false;
+    if (s.includes('高') || /high/i.test(s) || s === '3') return true;
+    // 兼容后端若用“高危”/“严重”等
+    if (s.includes('危') || s.includes('严重')) return true;
+    return false;
+}
 
 // 防止表单提交导致整页刷新
 if (recheckSidebarForm) {
@@ -29,26 +60,29 @@ function resetViewer(message) {
     const msg = message || '请选择项目与巡检周期';
     beforePlaceholder.innerHTML = `<span style="opacity:0.6;">${msg}</span>`;
     afterPlaceholder.innerHTML = `<span style="opacity:0.6;">${msg}</span>`;
-    viewerTitle.textContent = msg;
+    viewerTitle.textContent = '';
     viewerMeta.textContent = '';
     if (thumbList) {
         thumbList.innerHTML = `<div class="thumb-empty">${msg}</div>`;
     }
+    if (highRiskTableBody) {
+        highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">${msg}</td></tr>`;
+    }
 }
 
 function renderCurrent() {
-    if (!currentResults || currentResults.length === 0) {
-        resetViewer('当前周期暂无检测结果');
+    if (!pendingItems || pendingItems.length === 0) {
+        resetViewer('当前周期暂无待复检记录');
         return;
     }
     if (currentIndex < 0) currentIndex = 0;
-    if (currentIndex >= currentResults.length) currentIndex = currentResults.length - 1;
+    if (currentIndex >= pendingItems.length) currentIndex = pendingItems.length - 1;
 
-    const item = currentResults[currentIndex];
-    const total = currentResults.length;
+    const item = pendingItems[currentIndex];
+    const total = pendingItems.length;
 
-    const rawUrl = item.raw_url ? (API_BASE + item.raw_url) : '';
-    const resultUrl = item.result_url ? (API_BASE + item.result_url) : '';
+    const rawUrl = toAbsUrl(item.raw_url);
+    const resultUrl = toAbsUrl(item.result_url);
 
     beforePlaceholder.innerHTML = rawUrl
         ? `<img src="${rawUrl}" alt="检测前原始画面">`
@@ -57,18 +91,9 @@ function renderCurrent() {
         ? `<img src="${resultUrl}" alt="检测后识别结果">`
         : '<span style="opacity:0.6;">无检测结果图像</span>';
 
-    viewerTitle.textContent = item.filename || '病害图像';
-    const defectType = item.defect_type || '-';
-    const severity = item.severity || '-';
-    const confidence = (item.confidence !== undefined && item.confidence !== null)
-        ? item.confidence
-        : '-';
-
-    viewerMeta.innerHTML = `
-        <span class="tag">类别：<span style="color:#f38ba8;">${defectType}</span></span>
-        <span class="tag">等级：${severity}</span>
-        <span class="tag">置信度：${confidence}</span>
-    `;
+    // 复检页改为极简：不展示文件名/缺陷类型/进度/等级等信息
+    viewerTitle.textContent = '';
+    viewerMeta.innerHTML = '';
 
     if (thumbList && thumbList.children.length) {
         Array.from(thumbList.querySelectorAll('.thumb-item')).forEach((el, idx) => {
@@ -83,15 +108,15 @@ function renderCurrent() {
 
 function renderThumbnails() {
     if (!thumbList) return;
-    if (!currentResults || currentResults.length === 0) {
-        thumbList.innerHTML = '<div class="thumb-empty">当前周期暂无检测结果</div>';
+    if (!pendingItems || pendingItems.length === 0) {
+        thumbList.innerHTML = '<div class="thumb-empty">当前周期暂无待复检记录</div>';
         return;
     }
     thumbList.innerHTML = '';
-    currentResults.forEach((item, idx) => {
+    pendingItems.forEach((item, idx) => {
         const relUrl = item.result_url || item.raw_url;
-        const imgUrl = relUrl ? (API_BASE + relUrl) : '';
-        const name = item.filename || `病害图像 ${idx + 1}`;
+        const imgUrl = toAbsUrl(relUrl);
+        const name = item.defect_type ? String(item.defect_type) : `记录 ${idx + 1}`;
         const div = document.createElement('div');
         div.className = 'thumb-item' + (idx === currentIndex ? ' active' : '');
         div.innerHTML = `
@@ -99,7 +124,7 @@ function renderThumbnails() {
                 ${imgUrl ? `<img src="${imgUrl}" alt="${name}">` : '<span class="thumb-name">无图像</span>'}
             </div>
             <div class="thumb-info">
-                <div class="thumb-name" title="${name}">${name}</div>
+                <div class="thumb-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
             </div>
         `;
         div.addEventListener('click', () => {
@@ -110,27 +135,35 @@ function renderThumbnails() {
     });
 }
 
-async function loadCycleResults(cycleId) {
+async function loadReviewLists(cycleId) {
     if (!cycleId) {
         resetViewer('请选择有检测结果的巡检周期');
         return;
     }
     try {
-        viewerTitle.textContent = '正在加载该周期的检测结果...';
+        viewerTitle.textContent = '正在加载该周期的待复检列表...';
         viewerMeta.textContent = '';
 
-        const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + cycleId);
-        currentResults = await r.json();
+        const [pendingRes, highRes] = await Promise.all([
+            fetch(API_BASE + '/api/reviews/list?cycle_id=' + cycleId + '&status=0'),
+            fetch(API_BASE + '/api/reviews/list?cycle_id=' + cycleId + '&status=1')
+        ]);
+
+        const rawPending = await pendingRes.json();
+        // 只展示“模型判为高危”且未人工复检的记录
+        pendingItems = (Array.isArray(rawPending) ? rawPending : []).filter(isHighRisk);
+        highRiskItems = await highRes.json();
         currentIndex = 0;
         renderThumbnails();
         renderCurrent();
-        if (!currentResults || currentResults.length === 0) {
-            showToast('当前周期暂无检测结果', { type: 'info' });
+        renderHighRiskTable();
+        if (!pendingItems || pendingItems.length === 0) {
+            showToast('当前周期暂无待复检记录', { type: 'info' });
         }
     } catch (e) {
         console.error(e);
-        resetViewer('加载检测结果失败，请检查后端服务');
-        showToast('加载检测结果失败，请检查后端是否已启动', { type: 'error' });
+        resetViewer('加载复检列表失败，请检查后端服务');
+        showToast('加载复检列表失败，请检查后端是否已启动', { type: 'error' });
     }
 }
 
@@ -171,24 +204,150 @@ projectSelect.addEventListener('change', () => {
 
 cycleSelect.addEventListener('change', () => {
     const cycleId = cycleSelect.value ? parseInt(cycleSelect.value) : null;
-    if (cycleId) loadCycleResults(cycleId);
+    if (cycleId) loadReviewLists(cycleId);
     else resetViewer('请选择有检测结果的巡检周期');
 });
 
 // 键盘左右键切换
 window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') {
-        if (currentResults && currentIndex > 0) {
+        if (pendingItems && currentIndex > 0) {
             currentIndex -= 1;
             renderCurrent();
         }
     } else if (e.key === 'ArrowRight') {
-        if (currentResults && currentIndex < currentResults.length - 1) {
+        if (pendingItems && currentIndex < pendingItems.length - 1) {
             currentIndex += 1;
             renderCurrent();
         }
     }
 });
+
+function getCurrentCycleId() {
+    return cycleSelect.value ? parseInt(cycleSelect.value, 10) : null;
+}
+
+function getCurrentProjectId() {
+    return projectSelect.value ? parseInt(projectSelect.value, 10) : null;
+}
+
+function getCurrentItem() {
+    if (!pendingItems || pendingItems.length === 0) return null;
+    if (currentIndex < 0 || currentIndex >= pendingItems.length) return null;
+    return pendingItems[currentIndex];
+}
+
+async function submitReviewStatus(ids, status) {
+    const r = await fetch(API_BASE + '/api/reviews/status', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, status })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+        const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '提交失败') : (data.detail || '提交失败');
+        throw new Error(msg);
+    }
+    return data;
+}
+
+function renderHighRiskTable() {
+    if (!highRiskTableBody) return;
+    const cycleId = getCurrentCycleId();
+    if (!cycleId) {
+        highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td></tr>`;
+        return;
+    }
+    if (!highRiskItems || highRiskItems.length === 0) {
+        highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无已确认高危记录</td></tr>`;
+        return;
+    }
+    highRiskTableBody.innerHTML = highRiskItems.map((item, idx) => {
+        const canSelect = item.work_order_id == null;
+        const relUrl = item.result_url || item.raw_url;
+        const imgUrl = toAbsUrl(relUrl);
+        const sev = escapeHtml(item.severity || '-');
+        const wo = item.work_order_id != null ? `已派单#${item.work_order_id}` : '未派单';
+        return `
+            <tr>
+                <td>
+                    <input type="checkbox" class="hr-check" data-id="${item.id}" ${canSelect ? '' : 'disabled'} />
+                </td>
+                <td>${idx + 1}</td>
+                <td>${imgUrl ? `<img src="${imgUrl}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;">` : '<span style="opacity:0.6;">无图</span>'}</td>
+                <td><span style="color:#f38ba8;">${escapeHtml(item.defect_type || '-')}</span></td>
+                <td>${escapeHtml(item.geom_params || '-')}</td>
+                <td>${sev}</td>
+                <td style="opacity:${item.work_order_id != null ? '0.8' : '1'};">${wo}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function setActionButtonsEnabled(enabled) {
+    if (btnConfirmHigh) btnConfirmHigh.disabled = !enabled;
+    if (btnConfirmMisjudge) btnConfirmMisjudge.disabled = !enabled;
+}
+
+if (btnConfirmHigh) {
+    btnConfirmHigh.addEventListener('click', async () => {
+        const cycleId = getCurrentCycleId();
+        const item = getCurrentItem();
+        if (!cycleId || !item) {
+            showToast('请先选择周期并选中一条待复检记录', { type: 'warning' });
+            return;
+        }
+        setActionButtonsEnabled(false);
+        try {
+            await submitReviewStatus([item.id], 1);
+            showToast('已确认为高危病害', { type: 'success' });
+            await loadReviewLists(cycleId);
+        } catch (e) {
+            showToast(e.message || '提交失败', { type: 'error' });
+        } finally {
+            setActionButtonsEnabled(true);
+        }
+    });
+}
+
+if (btnConfirmMisjudge) {
+    btnConfirmMisjudge.addEventListener('click', async () => {
+        const cycleId = getCurrentCycleId();
+        const item = getCurrentItem();
+        if (!cycleId || !item) {
+            showToast('请先选择周期并选中一条待复检记录', { type: 'warning' });
+            return;
+        }
+        setActionButtonsEnabled(false);
+        try {
+            await submitReviewStatus([item.id], 2);
+            showToast('已标记为模型误判', { type: 'success' });
+            await loadReviewLists(cycleId);
+        } catch (e) {
+            showToast(e.message || '提交失败', { type: 'error' });
+        } finally {
+            setActionButtonsEnabled(true);
+        }
+    });
+}
+
+if (btnCreateWorkOrder) {
+    btnCreateWorkOrder.addEventListener('click', async () => {
+        const projectId = getCurrentProjectId();
+        const cycleId = getCurrentCycleId();
+        if (!projectId || !cycleId) {
+            showToast('请先选择项目与周期', { type: 'warning' });
+            return;
+        }
+        const checks = Array.from(document.querySelectorAll('.hr-check:checked'));
+        const ids = checks.map(c => parseInt(c.getAttribute('data-id'), 10)).filter(Number.isFinite);
+        if (ids.length === 0) {
+            showToast('请先勾选要生成工单的高危病害（未派单）', { type: 'warning' });
+            return;
+        }
+        window.location.href = `../static/work_orders.html?projectId=${projectId}&cycleId=${cycleId}&selectedIds=${ids.join(',')}`;
+    });
+}
 
 async function init() {
     resetViewer();
@@ -222,7 +381,7 @@ async function init() {
                 setTimeout(() => {
                     cycleSelect.value = urlCycleId;
                     const cid = cycleSelect.value ? parseInt(cycleSelect.value) : null;
-                    if (cid) loadCycleResults(cid);
+                    if (cid) loadReviewLists(cid);
                 }, 100);
             }
         }

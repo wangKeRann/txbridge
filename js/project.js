@@ -3,7 +3,7 @@
  * 依赖: toast.js, calendar-picker.js (createDateDropdown, showToast, showConfirm)
  */
 /** API 基础地址，由 config.js 统一配置 */
-const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
+const API_BASE = window.API_BASE;
 let currentProjectId = null;
 
 function computeBridgeTags(project) {
@@ -278,8 +278,10 @@ async function submitCycle() {
                 <button type="button" class="cycle-delete-btn" title="删除周期">×</button>
                 <div class="cycle-icon">📄</div>
                 <div class="cycle-date">${cycleLabel}</div>
-                <div class="cycle-status status-pending">待上传影像</div>
-                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--secondary-color);">点此进入检测中心 >></div>
+                <div class="cycle-actions">
+                    <button type="button" class="btn-cycle btn-cycle-ghost btn-history">查看检测记录</button>
+                    <button type="button" class="btn-cycle btn-cycle-primary btn-detect">发起/继续检测</button>
+                </div>
             `;
             card.querySelector('.cycle-delete-btn').addEventListener('click', async (e) => {
                 e.stopPropagation();
@@ -296,10 +298,20 @@ async function submitCycle() {
                     showToast(err?.message || '删除失败', { type: 'error' });
                 }
             });
-            card.addEventListener('click', (e) => {
-                if (e.target.closest('.cycle-delete-btn')) return;
-                window.location.href = '../static/detect.html?project_id=' + projectId + '&cycle_id=' + data.id;
-            });
+            const historyBtn = card.querySelector('.btn-history');
+            const detectBtn = card.querySelector('.btn-detect');
+            if (historyBtn) {
+                historyBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    window.location.href = '../static/detect_history.html?project_id=' + projectId + '&cycle_id=' + data.id;
+                });
+            }
+            if (detectBtn) {
+                detectBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    window.location.href = '../static/detect.html?project_id=' + projectId + '&cycle_id=' + data.id;
+                });
+            }
             grid.appendChild(card);
 
             if (cyclesContainer) {

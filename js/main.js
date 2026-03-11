@@ -185,3 +185,11 @@ if (recheckCard) {
         window.location.href = './static/recheck.html';
     });
 }
+
+// 首页卡片跳转：维修工单派发 -> static/work_orders.html
+const workorderCard = document.querySelector('.nav-card[data-module="workorder"]');
+if (workorderCard) {
+    workorderCard.addEventListener('click', () => {
+        window.location.href = './static/work_orders.html';
+    });
+}

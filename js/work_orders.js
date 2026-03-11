@@ -1,0 +1,270 @@
+/* 维修工单派发页 */
+const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
+
+const enterModeText = document.getElementById('enterModeText');
+const projectSelect = document.getElementById('woProjectSelect');
+const cycleSelect = document.getElementById('woCycleSelect');
+const prefillBox = document.getElementById('prefillBox');
+const deadlineInput = document.getElementById('woDeadline');
+const remarksInput = document.getElementById('woRemarks');
+const btnDispatch = document.getElementById('btnDispatch');
+const candidateBody = document.getElementById('candidateBody');
+const candidateCount = document.getElementById('candidateCount');
+
+let projectsData = [];
+let candidates = [];
+let preselectedIds = [];
+
+function toAbsUrl(maybeUrl) {
+    const u = String(maybeUrl ?? '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    if (u.startsWith('/')) return API_BASE + u;
+    return API_BASE + '/' + u;
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function parseSelectedIds(raw) {
+    if (!raw) return [];
+    return String(raw)
+        .split(',')
+        .map(s => parseInt(s.trim(), 10))
+        .filter(Number.isFinite);
+}
+
+function fillCycles(projectId) {
+    const p = projectsData.find(x => x.id === projectId);
+    cycleSelect.innerHTML = '<option value="">请选择周期</option>';
+    if (p && Array.isArray(p.cycles) && p.cycles.length > 0) {
+        p.cycles.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            const label = (c.start_date && c.end_date)
+                ? (c.start_date === c.end_date ? c.start_date : `${c.start_date} ~ ${c.end_date}`)
+                : (c.cycle_date || c.id);
+            opt.textContent = label;
+            cycleSelect.appendChild(opt);
+        });
+        cycleSelect.disabled = false;
+    } else {
+        cycleSelect.disabled = true;
+        cycleSelect.innerHTML = '<option value="">该项目暂无周期</option>';
+    }
+}
+
+async function loadPrefill(projectId, cycleId) {
+    if (!prefillBox) return;
+    prefillBox.textContent = '加载中...';
+    try {
+        const r = await fetch(API_BASE + `/api/work-orders/prefill?project_id=${projectId}&cycle_id=${cycleId}`);
+        const data = await r.json();
+        if (!r.ok) {
+            const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
+            throw new Error(msg);
+        }
+        prefillBox.innerHTML = `
+            <div>桥梁：${escapeHtml(data.bridge_name || '-')}</div>
+            <div>地址：${escapeHtml(data.bridge_address || '-')}</div>
+            <div>单位：${escapeHtml(data.unit || '-')}</div>
+            <div>周期：${escapeHtml(data.cycle_start_date || '-')} ~ ${escapeHtml(data.cycle_end_date || '-')}</div>
+            <div>可派发高危数量：${data.high_risk_count ?? 0}</div>
+        `;
+        // 将单位用于 create payload
+        prefillBox.dataset.unit = data.unit || '';
+    } catch (e) {
+        prefillBox.textContent = e.message || '加载失败';
+    }
+}
+
+function renderCandidates() {
+    if (!candidateBody) return;
+    if (!candidates || candidates.length === 0) {
+        candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">暂无可派发候选</td></tr>';
+        if (candidateCount) candidateCount.textContent = '0 条';
+        return;
+    }
+    if (candidateCount) candidateCount.textContent = `${candidates.length} 条`;
+
+    const set = new Set(preselectedIds.map(x => String(x)));
+    candidateBody.innerHTML = candidates.map((item, idx) => {
+        const img = toAbsUrl(item.result_url || item.raw_url);
+        const checked = set.has(String(item.id)) ? 'checked' : '';
+        return `
+            <tr>
+                <td><input type="checkbox" class="cand-check" data-id="${item.id}" ${checked}></td>
+                <td>${idx + 1}</td>
+                <td>${img ? `<img src="${img}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;">` : '<span style="opacity:0.6;">无图</span>'}</td>
+                <td><span style="color:#f38ba8;">${escapeHtml(item.defect_type || '-')}</span></td>
+                <td>${escapeHtml(item.geom_params || '-')}</td>
+                <td>${escapeHtml(item.severity || '-')}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function loadCandidates(projectId, cycleId) {
+    candidates = [];
+    if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">加载中...</td></tr>';
+    try {
+        const r = await fetch(API_BASE + `/api/work-orders/candidates?project_id=${projectId}&cycle_id=${cycleId}`);
+        const data = await r.json();
+        if (!r.ok) {
+            const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
+            throw new Error(msg);
+        }
+        candidates = Array.isArray(data) ? data : [];
+        renderCandidates();
+    } catch (e) {
+        if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#f38ba8;padding:2rem;">加载候选失败</td></tr>';
+        if (window.showToast) showToast(e.message || '加载候选失败', { type: 'error' });
+    }
+}
+
+function getSelectedDefectIds() {
+    return Array.from(document.querySelectorAll('.cand-check:checked'))
+        .map(el => parseInt(el.getAttribute('data-id'), 10))
+        .filter(Number.isFinite);
+}
+
+async function dispatchWorkOrder(projectId, cycleId) {
+    const defectIds = getSelectedDefectIds();
+    if (defectIds.length === 0) {
+        showToast('请先勾选至少一个高危病害', { type: 'warning' });
+        return;
+    }
+    const unit = (prefillBox?.dataset?.unit || '').trim();
+    const deadline = (deadlineInput?.value || '').trim();
+    const remarks = (remarksInput?.value || '').trim();
+    if (!deadline) {
+        showToast('请填写要求完成时间', { type: 'warning' });
+        return;
+    }
+
+    btnDispatch.disabled = true;
+    btnDispatch.style.opacity = '0.7';
+    try {
+        const r = await fetch(API_BASE + '/api/work-orders/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                project_id: projectId,
+                cycle_id: cycleId,
+                unit,
+                deadline,
+                remarks,
+                defect_ids: defectIds
+            })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) {
+            const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '派发失败') : (data.detail || '派发失败');
+            throw new Error(msg);
+        }
+        showToast(`工单派发成功：${data.order_no || data.order_id || ''}`, { type: 'success' });
+        // 派发后刷新候选
+        await loadPrefill(projectId, cycleId);
+        preselectedIds = [];
+        await loadCandidates(projectId, cycleId);
+    } catch (e) {
+        showToast(e.message || '派发失败', { type: 'error' });
+    } finally {
+        btnDispatch.disabled = false;
+        btnDispatch.style.opacity = '1';
+    }
+}
+
+async function init() {
+    const params = new URLSearchParams(location.search);
+    const urlProjectId = params.get('projectId');
+    const urlCycleId = params.get('cycleId');
+    preselectedIds = parseSelectedIds(params.get('selectedIds'));
+
+    if (enterModeText) {
+        enterModeText.textContent = preselectedIds.length > 0 ? `从复检页带入（默认勾选 ${preselectedIds.length} 条）` : '直接进入（手动选择项目与周期）';
+    }
+
+    try {
+        const r = await fetch(API_BASE + '/api/projects-and-cycles');
+        projectsData = await r.json();
+        if (!projectsData || projectsData.length === 0) {
+            projectSelect.innerHTML = '<option value="">暂无项目</option>';
+            projectSelect.disabled = true;
+            return;
+        }
+        projectSelect.innerHTML = '<option value="">请选择项目</option>';
+        projectsData.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.name;
+            projectSelect.appendChild(opt);
+        });
+        projectSelect.disabled = false;
+
+        if (urlProjectId) {
+            projectSelect.value = urlProjectId;
+            fillCycles(parseInt(urlProjectId, 10));
+            if (urlCycleId) {
+                setTimeout(async () => {
+                    cycleSelect.value = urlCycleId;
+                    const pid = parseInt(urlProjectId, 10);
+                    const cid = parseInt(urlCycleId, 10);
+                    if (pid && cid) {
+                        await loadPrefill(pid, cid);
+                        await loadCandidates(pid, cid);
+                    }
+                }, 80);
+            }
+        }
+    } catch (e) {
+        projectSelect.innerHTML = '<option value="">无法连接后端</option>';
+        projectSelect.disabled = true;
+        if (window.showToast) {
+            showToast('无法连接后端 API', { type: 'error', persistent: true });
+        }
+    }
+
+    projectSelect.addEventListener('change', () => {
+        const pid = projectSelect.value ? parseInt(projectSelect.value, 10) : null;
+        preselectedIds = [];
+        candidates = [];
+        if (pid) fillCycles(pid);
+        else {
+            cycleSelect.disabled = true;
+            cycleSelect.innerHTML = '<option value="">先选择项目</option>';
+        }
+        if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目与周期</td></tr>';
+        if (prefillBox) prefillBox.textContent = '请选择项目与周期以加载自动填充信息。';
+    });
+
+    cycleSelect.addEventListener('change', async () => {
+        const pid = projectSelect.value ? parseInt(projectSelect.value, 10) : null;
+        const cid = cycleSelect.value ? parseInt(cycleSelect.value, 10) : null;
+        preselectedIds = [];
+        if (!pid || !cid) return;
+        await loadPrefill(pid, cid);
+        await loadCandidates(pid, cid);
+    });
+
+    if (btnDispatch) {
+        btnDispatch.addEventListener('click', async () => {
+            const pid = projectSelect.value ? parseInt(projectSelect.value, 10) : null;
+            const cid = cycleSelect.value ? parseInt(cycleSelect.value, 10) : null;
+            if (!pid || !cid) {
+                showToast('请先选择项目与周期', { type: 'warning' });
+                return;
+            }
+            await dispatchWorkOrder(pid, cid);
+        });
+    }
+}
+
+init();
+

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>维修工单派发 - 智能桥梁监测</title>
+    <link rel="stylesheet" href="../css/detect.css">
+    <link rel="stylesheet" href="../css/toast.css">
+</head>
+<body>
+    <nav class="top-nav">
+        <a href="../index.html" class="back-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            返回导航中心
+        </a>
+        <div class="nav-title">维修工单派发</div>
+    </nav>
+
+    <div class="app-container">
+        <aside class="sidebar glass-panel">
+            <div class="control-group">
+                <div class="group-title">进入方式</div>
+                <div id="enterModeText" style="font-size:0.9rem; color: rgba(226,232,240,0.8);">加载中...</div>
+            </div>
+
+            <div class="control-group">
+                <div class="group-title">项目与周期</div>
+                <select class="custom-select" id="woProjectSelect" style="margin-bottom:0.5rem;">
+                    <option value="">加载中...</option>
+                </select>
+                <select class="custom-select" id="woCycleSelect" disabled>
+                    <option value="">先选择项目</option>
+                </select>
+                <p class="hint-text" style="margin-top:0.7rem;">
+                    候选仅展示：已确认高危(review_status=1) 且未派单(work_order_id 为空) 的病害记录。
+                </p>
+            </div>
+
+            <div class="control-group">
+                <div class="group-title">工单信息</div>
+                <div id="prefillBox" style="font-size:0.85rem; color: rgba(226,232,240,0.75); line-height:1.6;">
+                    请选择项目与周期以加载自动填充信息。
+                </div>
+                <div style="margin-top:0.9rem;">
+                    <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">要求完成时间</label>
+                    <input class="remarks-input" id="woDeadline" type="date" />
+                </div>
+                <div style="margin-top:0.9rem;">
+                    <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">工单备注</label>
+                    <input class="remarks-input" id="woRemarks" type="text" placeholder="例如：优先处理伸缩缝裂缝区域" />
+                </div>
+            </div>
+
+            <button type="button" class="start-btn" id="btnDispatch">一键派发</button>
+        </aside>
+
+        <main class="main-workspace">
+            <div class="data-table-area glass-panel">
+                <div class="group-title" style="margin-bottom: 0; display:flex; justify-content:space-between; align-items:center;">
+                    <span>可派发候选明细</span>
+                    <span id="candidateCount" style="font-size:0.85rem;color:rgba(255,255,255,0.55);">-</span>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:56px;">选择</th>
+                                <th>#</th>
+                                <th>缩略图</th>
+                                <th>缺陷类型</th>
+                                <th>几何参数</th>
+                                <th>危险等级</th>
+                            </tr>
+                        </thead>
+                        <tbody id="candidateBody">
+                            <tr>
+                                <td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目与周期</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../js/config.js"></script>
+    <script src="../js/toast.js"></script>
+    <script src="../js/work_orders.js"></script>
+</body>
+</html>
+
