@@ -1,6 +1,6 @@
 /* 桥梁病害检测页 - 对接 FastAPI 后端 */
-/** API 基础地址，由 config.js 统一配置 */
-const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
+/** API 基础地址，由 config.js 统一配置（不要在此处再写死） */
+const API_BASE = window.API_BASE;
 let projectsData = [];
 let selectedFile = null;
 let batchFiles = [];
@@ -163,10 +163,16 @@ async function init() {
         projectSelect.disabled = false;
 
         if (urlProjectId) {
-            projectSelect.value = urlProjectId;
-            fillCycles(parseInt(urlProjectId));
+            const pid = parseInt(urlProjectId);
+            projectSelect.value = pid;
+            fillCycles(pid);
             if (urlCycleId) {
-                setTimeout(() => { cycleSelect.value = urlCycleId; loadCycleResults(parseInt(urlCycleId)); }, 100);
+                const cid = parseInt(urlCycleId);
+                setTimeout(async () => {
+                    cycleSelect.value = cid;
+                    await initBaselineForCycle(cid);
+                    await loadCycleResults(cid);
+                }, 100);
             }
         }
     } catch (e) {

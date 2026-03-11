@@ -67,10 +67,10 @@
 
             <div class="cycles-container" id="cyclesSection" style="display:none;">
                 <div class="cycles-header">
-                    <span class="section-title">历次巡检周期录入</span>
+                    <span class="section-title">历次巡检周期</span>
                     <button class="btn-add" id="btnAddCycle">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                        添加巡检周期
+                        发起新一轮巡检
                     </button>
                 </div>
                 <div class="cycles-grid" id="cyclesGrid"></div>
@@ -96,6 +96,10 @@
             <div class="form-group">
                 <label>备注 (选填)</label>
                 <textarea class="form-control" id="p_remark" placeholder="桥梁结构特点或重点关注事项..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>标签 (选填，使用逗号分隔)</label>
+                <input type="text" class="form-control" id="p_tags" placeholder="例如：桥面破损, 跨江大桥">
             </div>
             <div class="modal-actions">
                 <button type="button" class="btn-cancel" onclick="closeModal('projectModal')">取消</button>

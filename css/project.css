@@ -184,9 +184,47 @@ body {
 .cycle-card:hover { transform: translateY(-5px); border-color: var(--secondary-color); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
 .cycle-icon { font-size: 2rem; margin-bottom: 1rem; }
 .cycle-date { font-size: 1.2rem; color: #fff; font-weight: bold; margin-bottom: 0.5rem; }
-.cycle-status { font-size: 0.85rem; display: inline-block; padding: 3px 8px; border-radius: 4px; }
-.status-done { background: rgba(166,227,161,0.2); color: #a6e3a1; }
-.status-pending { background: rgba(249,226,175,0.2); color: #f9e2af; }
+.cycle-status { font-size: 0.85rem; display: inline-block; padding: 3px 8px; border-radius: 999px; margin-bottom: 0.75rem; }
+.status-done { background: rgba(166,227,161,0.16); color: #a6e3a1; }
+
+.cycle-actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+}
+
+.btn-cycle {
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.78rem;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.btn-cycle-primary {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: #020617;
+    box-shadow: 0 0 14px rgba(56,189,248,0.35);
+}
+
+.btn-cycle-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 20px rgba(56,189,248,0.55);
+}
+
+.btn-cycle-ghost {
+    background: transparent;
+    color: rgba(226,232,240,0.9);
+    border-color: rgba(148,163,184,0.5);
+}
+
+.btn-cycle-ghost:hover {
+    border-color: var(--secondary-color);
+    color: #e0f2fe;
+    background: rgba(15,23,42,0.7);
+}
 
 /* 弹窗 (Modal) 表单 */
 .modal-overlay {

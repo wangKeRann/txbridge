@@ -7,6 +7,25 @@ const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 let currentProjectId = null;
 
 function computeBridgeTags(project) {
+    // 优先使用后端返回的自定义 tags（JSON 字符串或数组）
+    let customTags = [];
+    if (Array.isArray(project.tags)) {
+        customTags = project.tags;
+    } else if (typeof project.tags === 'string' && project.tags.trim() !== '') {
+        const raw = project.tags.trim();
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+                customTags = parsed;
+            } else {
+                customTags = raw.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+            }
+        } catch (_) {
+            customTags = raw.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        }
+    }
+    if (customTags.length > 0) return customTags;
+
     const tags = ['桥梁档案'];
     const name = (project.name || '');
     const addr = (project.address || '');
@@ -89,7 +108,7 @@ async function selectProject(id) {
         document.getElementById('cycleProjectId').value = id;
 
         const grid = document.getElementById('cyclesGrid');
-        grid.innerHTML = cycles.length === 0 ? '<div style="color:rgba(255,255,255,0.4);">暂无周期，点击上方添加</div>' : '';
+        grid.innerHTML = cycles.length === 0 ? '<div style="color:rgba(255,255,255,0.4);">暂无周期，点击上方「发起新一轮巡检」</div>' : '';
         cycles.forEach(c => {
             const card = document.createElement('div');
             card.className = 'cycle-card';
@@ -98,14 +117,18 @@ async function selectProject(id) {
                 ? (c.start_date === c.end_date ? c.start_date : `${c.start_date} ~ ${c.end_date}`)
                 : '-';
             const count = c.result_count != null ? c.result_count : 0;
-            const statusText = count > 0 ? `已处理 ${count} 张` : '待上传影像';
-            const statusClass = count > 0 ? 'cycle-status status-done' : 'cycle-status status-pending';
+            const statusText = count > 0 ? `已处理 ${count} 张` : '';
+            const hasResult = count > 0;
+            const statusClass = hasResult ? 'cycle-status status-done' : 'cycle-status';
             card.innerHTML = `
                 <button type="button" class="cycle-delete-btn" title="删除周期">×</button>
                 <div class="cycle-icon">📄</div>
                 <div class="cycle-date">${cycleLabel}</div>
-                <div class="${statusClass}">${statusText}</div>
-                <div style="margin-top: 10px; font-size: 0.8rem; color: var(--secondary-color);">点此进入检测中心 >></div>
+                ${statusText ? `<div class="${statusClass}">${statusText}</div>` : ''}
+                <div class="cycle-actions">
+                    <button type="button" class="btn-cycle btn-cycle-ghost btn-history">查看检测记录</button>
+                    <button type="button" class="btn-cycle btn-cycle-primary btn-detect">发起/继续检测</button>
+                </div>
             `;
             card.querySelector('.cycle-delete-btn').addEventListener('click', async (e) => {
                 e.stopPropagation();
@@ -119,10 +142,20 @@ async function selectProject(id) {
                     showToast(err?.message || '删除失败', { type: 'error' });
                 }
             });
-            card.addEventListener('click', (e) => {
-                if (e.target.closest('.cycle-delete-btn')) return;
-                window.location.href = '../static/detect.html?project_id=' + id + '&cycle_id=' + c.id;
-            });
+            const historyBtn = card.querySelector('.btn-history');
+            const detectBtn = card.querySelector('.btn-detect');
+            if (historyBtn) {
+                historyBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    window.location.href = '../static/detect_history.html?project_id=' + id + '&cycle_id=' + c.id;
+                });
+            }
+            if (detectBtn) {
+                detectBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    window.location.href = '../static/detect.html?project_id=' + id + '&cycle_id=' + c.id;
+                });
+            }
             grid.appendChild(card);
         });
     } catch (e) {
@@ -135,15 +168,24 @@ async function submitProject() {
     const name = document.getElementById('p_name').value.trim();
     if (!name) { showToast('请输入桥梁名称！', { type: 'warning' }); return; }
     try {
+        const tagsInput = document.getElementById('p_tags');
+        let tags = [];
+        if (tagsInput && tagsInput.value.trim() !== '') {
+            tags = tagsInput.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        }
+        const payload = {
+            name,
+            address: document.getElementById('p_addr').value.trim(),
+            unit: document.getElementById('p_unit').value.trim(),
+            remark: document.getElementById('p_remark').value.trim()
+        };
+        if (tags.length > 0) {
+            payload.tags = tags;
+        }
         const r = await fetch(API_BASE + '/api/projects', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name,
-                address: document.getElementById('p_addr').value.trim(),
-                unit: document.getElementById('p_unit').value.trim(),
-                remark: document.getElementById('p_remark').value.trim()
-            })
+            body: JSON.stringify(payload)
         });
         const data = await r.json();
         if (!r.ok) throw new Error(Array.isArray(data.detail) ? (data.detail[0]?.msg || '创建失败') : (data.detail || '创建失败'));
@@ -152,6 +194,7 @@ async function submitProject() {
         document.getElementById('p_addr').value = '';
         document.getElementById('p_unit').value = '';
         document.getElementById('p_remark').value = '';
+        if (tagsInput) tagsInput.value = '';
         await loadProjects();
         selectProject(data.id);
         showToast('桥梁档案创建成功', { type: 'success' });
