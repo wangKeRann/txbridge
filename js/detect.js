@@ -5,6 +5,28 @@ let projectsData = [];
 let selectedFile = null;
 let batchFiles = [];
 let batchRunning = false;
+let currentResultRows = [];
+let activeResultIndex = -1;
+let baselineKeys = new Set();
+
+function getRowKey(r) {
+    if (!r || typeof r !== 'object') return '';
+    const id = r.id ?? r.result_id ?? r.uuid ?? r.uid;
+    if (id !== undefined && id !== null && String(id).trim() !== '') return `id:${String(id)}`;
+    const createdAt = r.created_at ?? r.createdAt ?? r.ts ?? r.timestamp;
+    if (createdAt !== undefined && createdAt !== null && String(createdAt).trim() !== '') {
+        return `t:${String(createdAt)}|f:${r.filename || ''}|ru:${r.raw_url || ''}|res:${r.result_url || ''}`;
+    }
+    return [
+        r.filename || '',
+        r.raw_url || '',
+        r.result_url || '',
+        r.defect_type || '',
+        r.geom_params || '',
+        r.severity || '',
+        r.confidence ?? ''
+    ].join('|');
+}
 
 const projectSelect = document.getElementById('projectSelect');
 const cycleSelect = document.getElementById('cycleSelect');
@@ -176,6 +198,9 @@ function fillCycles(projectId) {
 projectSelect.addEventListener('change', () => {
     const id = projectSelect.value ? parseInt(projectSelect.value) : null;
     fillCycles(id || 0);
+    currentResultRows = [];
+    activeResultIndex = -1;
+    baselineKeys = new Set();
     resultTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);">请选择周期并上传图片</td></tr>';
     resultPlaceholder.innerHTML = '等待检测...';
     originalPlaceholder.innerHTML = '<span style="font-size: 3rem; opacity: 0.5;">🖼️</span>';
@@ -183,17 +208,51 @@ projectSelect.addEventListener('change', () => {
 
 cycleSelect.addEventListener('change', () => {
     const cycleId = cycleSelect.value ? parseInt(cycleSelect.value) : null;
-    if (cycleId) loadCycleResults(cycleId);
+    if (cycleId) initBaselineForCycle(cycleId);
 });
+
+async function initBaselineForCycle(cycleId) {
+    baselineKeys = new Set();
+    currentResultRows = [];
+    activeResultIndex = -1;
+    resultTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);">本次会话暂无检测结果，请先进行检测</td></tr>';
+
+    try {
+        const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + cycleId);
+        const rows = await r.json();
+        const allRows = Array.isArray(rows) ? rows : [];
+        allRows.forEach(row => baselineKeys.add(getRowKey(row)));
+    } catch (e) {
+        console.error(e);
+        // baseline 初始化失败也不展示历史，避免把旧数据刷出来
+    }
+}
 
 async function loadCycleResults(cycleId) {
     try {
         const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + cycleId);
         const rows = await r.json();
-        renderResultTable(rows);
+        const allRows = Array.isArray(rows) ? rows : [];
+        const filtered = allRows.filter(row => !baselineKeys.has(getRowKey(row)));
+        currentResultRows = filtered;
+        activeResultIndex = -1;
+        renderResultTable(filtered);
     } catch (e) {
         console.error(e);
     }
+}
+
+function renderResultToViewer(item) {
+    if (!item) return;
+    const rawUrl = item.raw_url ? (API_BASE + item.raw_url) : '';
+    const resultUrl = item.result_url ? (API_BASE + item.result_url) : '';
+
+    originalPlaceholder.innerHTML = rawUrl
+        ? `<img src="${rawUrl}" alt="原图" style="max-width:100%;max-height:100%;object-fit:contain;">`
+        : '<span style="opacity:0.6;">无原始图像</span>';
+    resultPlaceholder.innerHTML = resultUrl
+        ? `<img src="${resultUrl}" alt="检测结果" style="max-width:100%;max-height:100%;object-fit:contain;">`
+        : '<span style="opacity:0.6;">无检测结果图像</span>';
 }
 
 function renderResultTable(rows) {
@@ -202,7 +261,7 @@ function renderResultTable(rows) {
         return;
     }
     resultTableBody.innerHTML = rows.map((r, i) => `
-        <tr>
+        <tr data-idx="${i}" class="result-row">
             <td>${String(i + 1).padStart(2, '0')}</td>
             <td>${r.filename}</td>
             <td><span style="color:#f38ba8;">${r.defect_type || '-'}</span></td>
@@ -211,6 +270,24 @@ function renderResultTable(rows) {
             <td>${r.confidence || '-'}</td>
         </tr>
     `).join('');
+}
+
+if (resultTableBody) {
+    resultTableBody.addEventListener('click', (e) => {
+        const tr = e.target?.closest?.('tr[data-idx]');
+        if (!tr) return;
+        const idx = parseInt(tr.getAttribute('data-idx'), 10);
+        if (!Number.isFinite(idx) || !currentResultRows[idx]) return;
+
+        activeResultIndex = idx;
+        Array.from(resultTableBody.querySelectorAll('tr.result-row')).forEach(el => {
+            const elIdx = parseInt(el.getAttribute('data-idx'), 10);
+            if (elIdx === activeResultIndex) el.classList.add('active');
+            else el.classList.remove('active');
+        });
+
+        renderResultToViewer(currentResultRows[idx]);
+    });
 }
 
 function getFileTypeFromUI() {
