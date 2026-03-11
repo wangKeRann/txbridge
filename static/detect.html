@@ -35,10 +35,22 @@
             <div class="control-group">
                 <div class="group-title">文件导入模块</div>
                 <div class="radio-group">
-                    <label class="radio-label"><input type="radio" name="fileType" checked> 单张图片</label>
+                    <label class="radio-label"><input type="radio" name="fileType" value="single" checked> 单张图片</label>
+                    <label class="radio-label"><input type="radio" name="fileType" value="folder"> 文件夹</label>
                 </div>
                 <input type="file" id="fileInput" accept="image/*" style="display:none;">
-                <button type="button" class="action-btn" id="btnSelectFile">选择并上传文件</button>
+                <input type="file" id="folderInput" accept="image/*" webkitdirectory multiple style="display:none;">
+                <button type="button" class="action-btn" id="btnPickInput">选择文件/文件夹</button>
+                <div id="batchProgressWrap" style="margin-top:0.75rem; display:none;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; font-size:0.85rem; opacity:0.9;">
+                        <span id="batchProgressText">0/0</span>
+                        <span id="batchProgressName" style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:0.8;"></span>
+                    </div>
+                    <div style="height:8px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden; margin-top:0.5rem;">
+                        <div id="batchProgressBar" style="height:100%; width:0%; background:linear-gradient(135deg, rgba(96,165,250,0.95), rgba(56,189,248,0.9));"></div>
+                    </div>
+                    <div style="margin-top:0.5rem; font-size:0.8rem; opacity:0.65;">提示：批量模式每张间隔约 6 秒自动下一张</div>
+                </div>
             </div>
 
             <div class="control-group" style="border:none; flex: 1;">
@@ -97,22 +109,6 @@
             </div>
 
         </main>
-    </div>
-
-    <div class="ai-fab" title="唤醒 AI 助手">
-        <svg viewBox="0 0 24 24">
-            <path d="M12 2C8.13 2 5 5.13 5 9v2c0 3.87 3.13 7 7 7s7-3.13 7-7V9c0-3.87-3.13-7-7-7zm0 2c2.76 0 5 2.24 5 5v2c0 2.76-2.24 5-5 5s-5-2.24-5-5V9c0-2.76 2.24-5 5-5zm-1 4v4h2V8h-2zm1 7.5c-.83 0-1.5.67-1.5 1.5S11.17 18.5 12 18.5s1.5-.67 1.5-1.5S12.83 15.5 12 15.5z"/>
-        </svg>
-    </div>
-    <div class="ai-panel" id="aiPanel">
-        <div class="ai-panel-header">
-            <span class="ai-panel-title">AI 智能助手</span>
-            <button class="ai-panel-close" id="aiPanelClose">×</button>
-        </div>
-        <div class="ai-panel-body">
-            <p>这里可以根据检测结果，提供智能分析与决策建议。</p>
-            <p style="opacity: 0.7; font-size: 0.8rem;">（当前为示例文案，可接入后端对话接口。）</p>
-        </div>
     </div>
     <script src="../js/config.js"></script>
     <script src="../js/toast.js"></script>

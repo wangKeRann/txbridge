@@ -3,16 +3,23 @@
 const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 let projectsData = [];
 let selectedFile = null;
+let batchFiles = [];
+let batchRunning = false;
 
 const projectSelect = document.getElementById('projectSelect');
 const cycleSelect = document.getElementById('cycleSelect');
 const fileInput = document.getElementById('fileInput');
-const btnSelectFile = document.getElementById('btnSelectFile');
+const folderInput = document.getElementById('folderInput');
+const btnPickInput = document.getElementById('btnPickInput');
 const startBtn = document.getElementById('startDetectBtn');
 const scanLine = document.getElementById('scanLine');
 const originalPlaceholder = document.getElementById('originalPlaceholder');
 const resultPlaceholder = document.getElementById('resultPlaceholder');
 const resultTableBody = document.getElementById('resultTableBody');
+const batchProgressWrap = document.getElementById('batchProgressWrap');
+const batchProgressText = document.getElementById('batchProgressText');
+const batchProgressName = document.getElementById('batchProgressName');
+const batchProgressBar = document.getElementById('batchProgressBar');
 
 // 防止侧栏内任何表单提交导致整页刷新（如按 Enter）
 const detectSidebarForm = document.getElementById('detectSidebarForm');
@@ -22,6 +29,83 @@ if (detectSidebarForm) {
         e.stopPropagation();
         return false;
     });
+}
+
+function isJpegLike(file) {
+    const name = (file?.name || '').toLowerCase();
+    return name.endsWith('.jpg') || name.endsWith('.jpeg') || file?.type === 'image/jpeg';
+}
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function getOpFromUI() {
+    const outModeRadio = document.querySelector('input[name="outMode"]:checked');
+    let op = 2; // 默认矩形框 Box
+    if (outModeRadio && outModeRadio.value === 'mask') op = 1; // Mask
+    return op;
+}
+
+function setBatchProgress(current, total, filename) {
+    if (!batchProgressWrap) return;
+    batchProgressWrap.style.display = total > 0 ? 'block' : 'none';
+    if (batchProgressText) batchProgressText.textContent = `${current}/${total}`;
+    if (batchProgressName) batchProgressName.textContent = filename || '';
+    if (batchProgressBar) {
+        const pct = total > 0 ? Math.min(100, Math.max(0, (current / total) * 100)) : 0;
+        batchProgressBar.style.width = `${pct}%`;
+    }
+}
+
+function setControlsDisabled(disabled) {
+    if (btnPickInput) btnPickInput.disabled = disabled;
+    if (startBtn) startBtn.disabled = disabled;
+    if (projectSelect) projectSelect.disabled = disabled;
+    if (cycleSelect) cycleSelect.disabled = disabled;
+}
+
+async function previewLocalImage(file) {
+    if (!file || !file.type?.startsWith('image/')) return;
+    try {
+        const reader = new FileReader();
+        const dataUrl = await new Promise((resolve, reject) => {
+            reader.onerror = () => reject(new Error('读取图片失败'));
+            reader.onload = (ev) => resolve(ev.target.result);
+            reader.readAsDataURL(file);
+        });
+        originalPlaceholder.innerHTML = `<img src="${dataUrl}" style="max-width:100%;max-height:100%;object-fit:contain;">`;
+    } catch (_) {
+        // 预览失败不影响检测
+    }
+}
+
+async function detectOneFile(file, projectId, cycleId) {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('project_id', projectId);
+    fd.append('cycle_id', cycleId);
+    fd.append('confidence', 0.5);
+    fd.append('iou', 0.45);
+    fd.append('op', getOpFromUI());
+
+    const r = await fetch(API_BASE + '/api/detect', { method: 'POST', body: fd });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+        const msg = Array.isArray(data.detail)
+            ? (data.detail[0]?.msg || '检测失败')
+            : (data.detail || '检测失败');
+        throw new Error(msg);
+    }
+
+    const rawImgUrl = data.raw_url ? (API_BASE + data.raw_url) : '';
+    const resultImgUrl = data.result_url ? (API_BASE + data.result_url) : '';
+    if (rawImgUrl) {
+        originalPlaceholder.innerHTML = `<img src="${rawImgUrl}" alt="原图" style="max-width:100%;max-height:100%;object-fit:contain;">`;
+    }
+    if (resultImgUrl) {
+        resultPlaceholder.innerHTML = `<img src="${resultImgUrl}" alt="检测结果" style="max-width:100%;max-height:100%;object-fit:contain;">`;
+    }
 }
 
 // 初始化：加载项目与周期
@@ -129,19 +213,75 @@ function renderResultTable(rows) {
     `).join('');
 }
 
-// 文件选择
-btnSelectFile.addEventListener('click', () => fileInput.click());
+function getFileTypeFromUI() {
+    const r = document.querySelector('input[name="fileType"]:checked');
+    return r?.value === 'folder' ? 'folder' : 'single';
+}
+
+function clearSelectionState() {
+    selectedFile = null;
+    batchFiles = [];
+    setBatchProgress(0, 0, '');
+    if (fileInput) fileInput.value = '';
+    if (folderInput) folderInput.value = '';
+}
+
+function updatePickButtonText() {
+    if (!btnPickInput) return;
+    btnPickInput.textContent = getFileTypeFromUI() === 'folder' ? '选择文件夹' : '选择图片';
+}
+
+// 文件选择（仅负责“选择”，真正检测入口只有「开始智能检测」）
+updatePickButtonText();
+document.querySelectorAll('input[name="fileType"]').forEach(el => {
+    el.addEventListener('change', () => {
+        clearSelectionState();
+        updatePickButtonText();
+        resultPlaceholder.innerHTML = '等待检测...';
+        originalPlaceholder.innerHTML = '<span style="font-size: 3rem; opacity: 0.5;">🖼️</span>';
+    });
+});
+
+if (btnPickInput) {
+    btnPickInput.addEventListener('click', () => {
+        const t = getFileTypeFromUI();
+        if (t === 'folder') folderInput?.click();
+        else fileInput?.click();
+    });
+}
 fileInput.addEventListener('change', (e) => {
     const f = e.target.files[0];
     if (!f || !f.type.startsWith('image/')) return;
     selectedFile = f;
+    batchFiles = [];
+    setBatchProgress(0, 0, '');
     const reader = new FileReader();
     reader.onload = (ev) => {
         originalPlaceholder.innerHTML = `<img src="${ev.target.result}" style="max-width:100%;max-height:100%;object-fit:contain;">`;
     };
     reader.readAsDataURL(f);
-    resultPlaceholder.innerHTML = '点击「开始智能检测」进行分析';
+    resultPlaceholder.innerHTML = '已选择图片，点击「开始智能检测」进行分析';
 });
+
+if (folderInput) {
+    folderInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        const jpegs = files.filter(f => f && f.type?.startsWith('image/') && isJpegLike(f));
+        if (jpegs.length === 0) {
+            batchFiles = [];
+            selectedFile = null;
+            setBatchProgress(0, 0, '');
+            showToast('该文件夹内未找到 JPEG 图片（.jpg/.jpeg）', { type: 'warning' });
+            return;
+        }
+        batchFiles = jpegs;
+        selectedFile = null; // 明确进入批量模式
+        setBatchProgress(0, batchFiles.length, '');
+        resultPlaceholder.innerHTML = '已选择文件夹，点击「开始智能检测」将逐张处理';
+        originalPlaceholder.innerHTML = '<span style="font-size: 3rem; opacity: 0.5;">🖼️</span>';
+        showToast(`已加载 ${batchFiles.length} 张 JPEG`, { type: 'success' });
+    });
+}
 
 // 开始检测（阻止默认行为，避免整页刷新）
 startBtn.addEventListener('click', async (e) => {
@@ -153,62 +293,51 @@ startBtn.addEventListener('click', async (e) => {
         showToast('请先选择项目和巡检周期！', { type: 'warning' });
         return;
     }
-    if (!selectedFile) {
-        showToast('请先选择并上传图片！', { type: 'warning' });
+    const isBatch = Array.isArray(batchFiles) && batchFiles.length > 0;
+    if (!selectedFile && !isBatch) {
+        showToast('请先选择并上传图片，或选择文件夹！', { type: 'warning' });
         return;
     }
+    if (batchRunning) return;
 
-    startBtn.innerText = '检测中...';
+    startBtn.innerText = isBatch ? '批量检测中...' : '检测中...';
     startBtn.style.opacity = '0.7';
     scanLine.style.display = 'block';
+    setControlsDisabled(true);
+    batchRunning = true;
 
     try {
-        const fd = new FormData();
-        fd.append('file', selectedFile);
-        fd.append('project_id', projectId);
-        fd.append('cycle_id', cycleId);
-        fd.append('confidence', 0.5);
-        fd.append('iou', 0.45);
-
-        // 输出模式：Mask / Box -> op=1 / op=2 传后端
-        const outModeRadio = document.querySelector('input[name="outMode"]:checked');
-        // 约定：op=1 -> Mask（分割），op=2 -> Box（矩形框）
-        let op = 2; // 默认矩形框 Box
-        if (outModeRadio && outModeRadio.value === 'mask') {
-            op = 1;
+        if (!isBatch) {
+            await previewLocalImage(selectedFile);
+            await detectOneFile(selectedFile, projectId, cycleId);
+            await loadCycleResults(cycleId);
+            setBatchProgress(0, 0, '');
+        } else {
+            const total = batchFiles.length;
+            for (let i = 0; i < total; i++) {
+                const f = batchFiles[i];
+                setBatchProgress(i + 1, total, f?.name || '');
+                resultPlaceholder.innerHTML = '检测中...';
+                await previewLocalImage(f);
+                try {
+                    await detectOneFile(f, projectId, cycleId);
+                    await loadCycleResults(cycleId);
+                } catch (err) {
+                    showToast(`第 ${i + 1}/${total} 张失败：${err.message || '检测失败'}（将自动继续）`, { type: 'error' });
+                }
+                if (i < total - 1) await sleep(6000);
+            }
+            showToast('批量检测完成', { type: 'success' });
         }
-        fd.append('op', op);
-
-        const r = await fetch(API_BASE + '/api/detect', { method: 'POST', body: fd });
-        const data = await r.json();
-        if (!r.ok) throw new Error(Array.isArray(data.detail) ? (data.detail[0]?.msg || '检测失败') : (data.detail || '检测失败'));
-
-        // 原图、结果图均用后端返回的 URL 展示，避免一闪而过且与已保存文件一致
-        const rawImgUrl = data.raw_url ? (API_BASE + data.raw_url) : '';
-        const resultImgUrl = data.result_url ? (API_BASE + data.result_url) : '';
-        originalPlaceholder.innerHTML = rawImgUrl
-            ? `<img src="${rawImgUrl}" alt="原图" style="max-width:100%;max-height:100%;object-fit:contain;">`
-            : originalPlaceholder.innerHTML;
-        resultPlaceholder.innerHTML = resultImgUrl
-            ? `<img src="${resultImgUrl}" alt="检测结果" style="max-width:100%;max-height:100%;object-fit:contain;">`
-            : resultPlaceholder.innerHTML;
-        loadCycleResults(cycleId);
     } catch (e) {
         showToast(e.message || '检测失败', { type: 'error' });
     } finally {
         startBtn.innerText = '开始智能检测';
         startBtn.style.opacity = '1';
         scanLine.style.display = 'none';
+        setControlsDisabled(false);
+        batchRunning = false;
     }
 });
-
-// AI 助手面板
-const aiFab = document.querySelector('.ai-fab');
-const aiPanel = document.getElementById('aiPanel');
-const aiPanelClose = document.getElementById('aiPanelClose');
-if (aiFab && aiPanel && aiPanelClose) {
-    aiFab.addEventListener('click', () => aiPanel.classList.add('active'));
-    aiPanelClose.addEventListener('click', () => aiPanel.classList.remove('active'));
-}
 
 init();
