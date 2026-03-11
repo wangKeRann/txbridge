@@ -1,7 +1,6 @@
 /* 维修工单派发页 */
 const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
 
-const enterModeText = document.getElementById('enterModeText');
 const projectSelect = document.getElementById('woProjectSelect');
 const cycleSelect = document.getElementById('woCycleSelect');
 const prefillBox = document.getElementById('prefillBox');
@@ -186,10 +185,6 @@ async function init() {
     const urlProjectId = params.get('projectId');
     const urlCycleId = params.get('cycleId');
     preselectedIds = parseSelectedIds(params.get('selectedIds'));
-
-    if (enterModeText) {
-        enterModeText.textContent = preselectedIds.length > 0 ? `从复检页带入（默认勾选 ${preselectedIds.length} 条）` : '直接进入（手动选择项目与周期）';
-    }
 
     try {
         const r = await fetch(API_BASE + '/api/projects-and-cycles');

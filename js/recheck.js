@@ -13,13 +13,12 @@ const recheckSidebarForm = document.getElementById('recheckSidebarForm');
 
 const beforePlaceholder = document.getElementById('beforePlaceholder');
 const afterPlaceholder = document.getElementById('afterPlaceholder');
-const viewerTitle = document.getElementById('viewerTitle');
-const viewerMeta = document.getElementById('viewerMeta');
 const thumbList = document.getElementById('thumbList');
 const btnConfirmHigh = document.getElementById('btnConfirmHigh');
 const btnConfirmMisjudge = document.getElementById('btnConfirmMisjudge');
 const highRiskTableBody = document.getElementById('highRiskTableBody');
 const btnCreateWorkOrder = document.getElementById('btnCreateWorkOrder');
+const selectedCountText = document.getElementById('selectedCountText');
 
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
@@ -60,8 +59,6 @@ function resetViewer(message) {
     const msg = message || '请选择项目与巡检周期';
     beforePlaceholder.innerHTML = `<span style="opacity:0.6;">${msg}</span>`;
     afterPlaceholder.innerHTML = `<span style="opacity:0.6;">${msg}</span>`;
-    viewerTitle.textContent = '';
-    viewerMeta.textContent = '';
     if (thumbList) {
         thumbList.innerHTML = `<div class="thumb-empty">${msg}</div>`;
     }
@@ -90,10 +87,6 @@ function renderCurrent() {
     afterPlaceholder.innerHTML = resultUrl
         ? `<img src="${resultUrl}" alt="检测后识别结果">`
         : '<span style="opacity:0.6;">无检测结果图像</span>';
-
-    // 复检页改为极简：不展示文件名/缺陷类型/进度/等级等信息
-    viewerTitle.textContent = '';
-    viewerMeta.innerHTML = '';
 
     if (thumbList && thumbList.children.length) {
         Array.from(thumbList.querySelectorAll('.thumb-item')).forEach((el, idx) => {
@@ -141,8 +134,6 @@ async function loadReviewLists(cycleId) {
         return;
     }
     try {
-        viewerTitle.textContent = '正在加载该周期的待复检列表...';
-        viewerMeta.textContent = '';
 
         const [pendingRes, highRes] = await Promise.all([
             fetch(API_BASE + '/api/reviews/list?cycle_id=' + cycleId + '&status=0'),
@@ -208,7 +199,7 @@ cycleSelect.addEventListener('change', () => {
     else resetViewer('请选择有检测结果的巡检周期');
 });
 
-// 键盘左右键切换
+// 键盘：左右切换、Space 确认高危、Del 模型误判
 window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') {
         if (pendingItems && currentIndex > 0) {
@@ -220,6 +211,14 @@ window.addEventListener('keydown', (e) => {
             currentIndex += 1;
             renderCurrent();
         }
+    } else if (e.key === ' ') {
+        e.preventDefault();
+        if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+        btnConfirmHigh?.click();
+    } else if (e.key === 'Delete') {
+        e.preventDefault();
+        if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+        btnConfirmMisjudge?.click();
     }
 });
 
@@ -256,10 +255,12 @@ function renderHighRiskTable() {
     const cycleId = getCurrentCycleId();
     if (!cycleId) {
         highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td></tr>`;
+        updateSelectedCount();
         return;
     }
     if (!highRiskItems || highRiskItems.length === 0) {
         highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无已确认高危记录</td></tr>`;
+        updateSelectedCount();
         return;
     }
     highRiskTableBody.innerHTML = highRiskItems.map((item, idx) => {
@@ -274,7 +275,7 @@ function renderHighRiskTable() {
                     <input type="checkbox" class="hr-check" data-id="${item.id}" ${canSelect ? '' : 'disabled'} />
                 </td>
                 <td>${idx + 1}</td>
-                <td>${imgUrl ? `<img src="${imgUrl}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;">` : '<span style="opacity:0.6;">无图</span>'}</td>
+                <td>${imgUrl ? `<img src="${imgUrl}" alt="">` : '<span style="opacity:0.6;">无图</span>'}</td>
                 <td><span style="color:#f38ba8;">${escapeHtml(item.defect_type || '-')}</span></td>
                 <td>${escapeHtml(item.geom_params || '-')}</td>
                 <td>${sev}</td>
@@ -282,7 +283,23 @@ function renderHighRiskTable() {
             </tr>
         `;
     }).join('');
+    updateSelectedCount();
 }
+
+function updateSelectedCount() {
+    const checks = document.querySelectorAll('.hr-check:checked');
+    const n = checks.length;
+    if (selectedCountText) selectedCountText.textContent = `已选中 ${n} 项高危病害，准备派单`;
+    if (btnCreateWorkOrder) {
+        btnCreateWorkOrder.disabled = n === 0;
+    }
+}
+
+document.addEventListener('change', (e) => {
+    if (e.target && e.target.classList.contains('hr-check')) {
+        updateSelectedCount();
+    }
+});
 
 function setActionButtonsEnabled(enabled) {
     if (btnConfirmHigh) btnConfirmHigh.disabled = !enabled;

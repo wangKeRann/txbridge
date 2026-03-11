@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="../css/toast.css">
 </head>
 
-<body>
+<body class="recheck-page">
 
     <nav class="top-nav">
         <a href="../index.html" class="back-btn">
@@ -53,14 +53,6 @@
 
         <main class="main-workspace">
 
-            <!-- 顶部信息条已简化为空（仅保留占位节点，便于脚本继续复用） -->
-            <section class="viewer-header glass-panel" style="min-height: 24px; padding: 0.6rem 1.5rem;">
-                <div class="viewer-info">
-                    <div class="viewer-title" id="viewerTitle"></div>
-                    <div class="viewer-meta" id="viewerMeta"></div>
-                </div>
-            </section>
-
             <section class="compare-area glass-panel">
                 <div class="compare-inner">
                     <div class="compare-card before-card">
@@ -79,22 +71,29 @@
             </section>
 
             <section class="recheck-actions glass-panel">
-                <button type="button" class="start-btn" id="btnConfirmHigh" style="padding:0.7rem 1rem; font-size:0.95rem; margin-top:0;">
+                <button type="button" class="btn-confirm-high" id="btnConfirmHigh">
+                    <span class="btn-icon">⚠️</span>
                     确认为高危病害
+                    <span class="btn-shortcut">Space</span>
                 </button>
-                <button type="button" class="action-btn btn-misjudge" id="btnConfirmMisjudge" style="width:auto; padding:0.7rem 1rem;">
+                <button type="button" class="btn-misjudge" id="btnConfirmMisjudge">
+                    <span class="btn-icon">✖️</span>
                     模型误判
+                    <span class="btn-shortcut">Del</span>
                 </button>
             </section>
 
-            <section class="data-table-area glass-panel" style="padding: 1.1rem 1.5rem; flex: 1; min-height: 220px;">
-                <div class="group-title" style="margin-bottom: 0; display:flex; justify-content:space-between; align-items:center;">
-                    <span>已确认高危列表（可勾选生成工单）</span>
-                    <button type="button" class="start-btn" id="btnCreateWorkOrder" style="padding:0.65rem 0.95rem; font-size:0.95rem; margin-top:0;">
-                        一键生成工单
-                    </button>
+            <section class="data-table-area glass-panel recheck-table-section">
+                <div class="recheck-table-header">
+                    <span class="group-title">已确认高危列表（可勾选生成工单）</span>
+                    <div class="recheck-dispatch-bar">
+                        <span id="selectedCountText">已选中 0 项高危病害，准备派单</span>
+                        <button type="button" class="btn-dispatch" id="btnCreateWorkOrder" disabled>
+                            一键生成工单
+                        </button>
+                    </div>
                 </div>
-                <div class="table-wrapper" style="height: calc(100% - 30px);">
+                <div class="table-wrapper">
                     <table>
                         <thead>
                             <tr>
