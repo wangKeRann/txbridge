@@ -5,15 +5,19 @@ const projectSelect = document.getElementById('woProjectSelect');
 const cycleSelect = document.getElementById('woCycleSelect');
 const prefillBox = document.getElementById('prefillBox');
 const deadlineWrap = document.getElementById('woDeadlineWrap');
+const deadlineHourSelect = document.getElementById('woDeadlineHour');
 const remarksInput = document.getElementById('woRemarks');
 const btnDispatch = document.getElementById('btnDispatch');
 const candidateBody = document.getElementById('candidateBody');
 const candidateCount = document.getElementById('candidateCount');
+const historyBody = document.getElementById('historyBody');
+const historyCount = document.getElementById('historyCount');
 
 let projectsData = [];
 let candidates = [];
 let preselectedIds = [];
 let deadlinePicker = null;
+let historyOrders = [];
 
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
@@ -38,6 +42,23 @@ function parseSelectedIds(raw) {
         .split(',')
         .map(s => parseInt(s.trim(), 10))
         .filter(Number.isFinite);
+}
+
+function formatDateTimeToHour(val) {
+    if (!val) return '-';
+    const s = String(val);
+    // 兼容 "YYYY-MM-DD HH:MM:SS" / ISO 字符串，只取到小时
+    const idxT = s.indexOf('T');
+    const base = idxT >= 0 ? s.replace('T', ' ') : s;
+    return base.slice(0, 13) + ':00';
+}
+
+function formatStatus(status) {
+    // 兜底：兼容旧版本没有 status_text 的情况
+    const n = Number(status);
+    if (n === 1) return '待审核';
+    if (n === 2) return '已完成';
+    return '待办';
 }
 
 function fillCycles(projectId) {
@@ -128,6 +149,46 @@ async function loadCandidates(projectId, cycleId) {
     }
 }
 
+async function loadHistory(projectId) {
+    if (!historyBody) return;
+    historyBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">加载中...</td></tr>';
+    try {
+        const qs = projectId ? `?project_id=${projectId}` : '';
+        const r = await fetch(API_BASE + `/api/work-orders/list${qs}`);
+        const data = await r.json();
+        if (!r.ok) {
+            const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
+            throw new Error(msg);
+        }
+        historyOrders = Array.isArray(data) ? data : [];
+        if (!historyOrders.length) {
+            historyBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">暂无历史工单</td></tr>';
+            if (historyCount) historyCount.textContent = '0 条';
+            return;
+        }
+        if (historyCount) historyCount.textContent = `${historyOrders.length} 条`;
+        historyBody.innerHTML = historyOrders.map(item => {
+            const dispatchTime = formatDateTimeToHour(item.dispatch_time);
+            const deadline = formatDateTimeToHour(item.deadline);
+            const statusText = item.status_text || formatStatus(item.status);
+            return `
+                <tr>
+                    <td title="${escapeHtml(item.order_no || '')}">${escapeHtml(item.order_no || '-')}</td>
+                    <td>${escapeHtml(item.bridge_name || '-')}</td>
+                    <td>${escapeHtml(item.unit || '-')}</td>
+                    <td>${dispatchTime}</td>
+                    <td>${deadline}</td>
+                    <td>${item.defect_count ?? 0}</td>
+                    <td>${escapeHtml(statusText)}</td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        historyBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f38ba8;padding:2rem;">加载历史工单失败</td></tr>';
+        if (window.showToast) showToast(e.message || '加载历史工单失败', { type: 'error' });
+    }
+}
+
 function getSelectedDefectIds() {
     return Array.from(document.querySelectorAll('.cand-check:checked'))
         .map(el => parseInt(el.getAttribute('data-id'), 10))
@@ -141,10 +202,16 @@ async function dispatchWorkOrder(projectId, cycleId) {
         return;
     }
     const unit = (prefillBox?.dataset?.unit || '').trim();
-    const deadline = (deadlinePicker?.getValue?.() || '').trim();
+    const datePart = (deadlinePicker?.getValue?.() || '').trim();
+    const hourPart = (deadlineHourSelect?.value || '').trim();
+    const deadline = datePart && hourPart ? `${datePart} ${hourPart}:00:00` : '';
     const remarks = (remarksInput?.value || '').trim();
-    if (!deadline) {
-        showToast('请填写要求完成时间', { type: 'warning' });
+    if (!datePart) {
+        showToast('请先选择要求完成日期', { type: 'warning' });
+        return;
+    }
+    if (!hourPart) {
+        showToast('请先选择要求完成时间（小时）', { type: 'warning' });
         return;
     }
 
@@ -169,10 +236,11 @@ async function dispatchWorkOrder(projectId, cycleId) {
             throw new Error(msg);
         }
         showToast(`工单派发成功：${data.order_no || data.order_id || ''}`, { type: 'success' });
-        // 派发后刷新候选
+        // 派发后刷新候选与历史工单
         await loadPrefill(projectId, cycleId);
         preselectedIds = [];
         await loadCandidates(projectId, cycleId);
+        await loadHistory(projectId);
     } catch (e) {
         showToast(e.message || '派发失败', { type: 'error' });
     } finally {
@@ -229,6 +297,13 @@ async function init() {
                     }
                 }, 80);
             }
+            const pidInt = parseInt(urlProjectId, 10);
+            if (pidInt) {
+                await loadHistory(pidInt);
+            }
+        } else {
+            // 默认加载全部历史工单
+            await loadHistory(null);
         }
     } catch (e) {
         projectSelect.innerHTML = '<option value="">无法连接后端</option>';
@@ -249,6 +324,8 @@ async function init() {
         }
         if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目与周期</td></tr>';
         if (prefillBox) prefillBox.textContent = '请选择项目与周期以加载自动填充信息。';
+        // 切换项目时同步刷新历史工单
+        loadHistory(pid || null);
     });
 
     cycleSelect.addEventListener('change', async () => {
@@ -271,6 +348,24 @@ async function init() {
             await dispatchWorkOrder(pid, cid);
         });
     }
+
+    // 键盘快捷键：Ctrl+A 在候选表中全选/取消全选
+    document.addEventListener('keydown', (e) => {
+        if (!e.ctrlKey) return;
+        const key = e.key || e.code;
+        const k = String(key).toLowerCase();
+        if (k !== 'a') return;
+        const target = e.target;
+        const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable) {
+            return;
+        }
+        e.preventDefault();
+        const boxes = Array.from(document.querySelectorAll('.cand-check'));
+        if (!boxes.length) return;
+        const hasUnchecked = boxes.some(b => !b.checked);
+        boxes.forEach(b => { b.checked = hasUnchecked; });
+    });
 }
 
 init();

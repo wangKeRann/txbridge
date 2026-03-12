@@ -35,8 +35,25 @@
                     请选择项目与周期以加载自动填充信息。
                 </div>
                 <div style="margin-top:0.9rem;">
-                    <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">要求完成时间</label>
-                    <div id="woDeadlineWrap"></div>
+                    <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">要求完成时间（精确到小时）</label>
+                    <div style="display:flex; gap:0.5rem; align-items:center;">
+                        <div id="woDeadlineWrap" style="flex:1 1 auto;"></div>
+                        <select id="woDeadlineHour" class="custom-select" style="width:90px;">
+                            <option value="08">08:00</option>
+                            <option value="09">09:00</option>
+                            <option value="10">10:00</option>
+                            <option value="11">11:00</option>
+                            <option value="12">12:00</option>
+                            <option value="13">13:00</option>
+                            <option value="14">14:00</option>
+                            <option value="15">15:00</option>
+                            <option value="16">16:00</option>
+                            <option value="17" selected>17:00</option>
+                            <option value="18">18:00</option>
+                            <option value="19">19:00</option>
+                            <option value="20">20:00</option>
+                        </select>
+                    </div>
                 </div>
                 <div style="margin-top:0.9rem;">
                     <label style="display:block; font-size:0.85rem; color: rgba(226,232,240,0.7); margin-bottom:6px;">工单备注</label>
@@ -68,6 +85,33 @@
                         <tbody id="candidateBody">
                             <tr>
                                 <td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目与周期</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="data-table-area glass-panel" style="margin-top:1.1rem;">
+                <div class="group-title" style="margin-bottom: 0; display:flex; justify-content:space-between; align-items:center;">
+                    <span>历史派发工单</span>
+                    <span id="historyCount" style="font-size:0.85rem;color:rgba(255,255,255,0.55);">-</span>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="min-width:110px;">工单号</th>
+                                <th>桥梁</th>
+                                <th style="width:90px;">单位</th>
+                                <th style="width:120px;">派发时间</th>
+                                <th style="width:140px;">要求完成时间</th>
+                                <th style="width:80px;">病害数</th>
+                                <th style="width:80px;">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyBody">
+                            <tr>
+                                <td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目加载历史工单</td>
                             </tr>
                         </tbody>
                     </table>
