@@ -78,6 +78,40 @@
         </main>
     </div>
 
+    <!-- 工单详情画中画弹层 -->
+    <div class="wo-overlay" id="woOverlay">
+        <div class="wo-dialog" id="woDialog" role="dialog" aria-modal="true" aria-labelledby="woDialogTitle">
+            <div class="wo-dialog-header">
+                <div>
+                    <div class="wo-dialog-title" id="woDialogTitle">工单详情</div>
+                    <div class="wo-dialog-subtitle" id="woDialogSubtitle">正在加载...</div>
+                </div>
+                <button type="button" class="wo-dialog-close" id="woDialogClose" aria-label="关闭工单详情">
+                    ✕
+                </button>
+            </div>
+            <div class="wo-dialog-body">
+                <div>
+                    <div class="wo-dialog-section-title">基础信息</div>
+                    <div class="wo-dialog-meta" id="woDialogMeta">
+                        <!-- 由 JS 填充 -->
+                    </div>
+                </div>
+                <div>
+                    <div class="wo-dialog-section-title">关联病害</div>
+                    <div class="wo-dialog-defects">
+                        <div style="font-size:0.78rem;color:rgba(148,163,184,0.95);">
+                            共 <span id="woDefectCount">-</span> 条病害记录
+                        </div>
+                        <div class="wo-dialog-defects-list" id="woDefectList">
+                            <!-- 由 JS 填充 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="../js/config.js"></script>
     <script src="../js/toast.js"></script>
     <script src="../js/detect_history.js"></script>

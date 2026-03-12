@@ -457,3 +457,172 @@
             left: 0.75rem;
         }
 
+        /* ============== 历史记录页：工单弹层（画中画） ============== */
+        .wo-overlay {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(30,64,175,0.35), rgba(15,23,42,0.9));
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 80;
+        }
+        .wo-overlay.visible {
+            display: flex;
+        }
+        .wo-dialog {
+            position: relative;
+            width: min(880px, 92vw);
+            max-height: 82vh;
+            background: linear-gradient(145deg, rgba(15,23,42,0.96), rgba(15,23,42,0.9));
+            border-radius: 18px;
+            box-shadow:
+                0 24px 80px rgba(15, 23, 42, 0.95),
+                0 0 0 1px rgba(148, 163, 184, 0.35);
+            padding: 1.2rem 1.4rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        .wo-dialog-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-bottom: 0.2rem;
+        }
+        .wo-dialog-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #e5e7eb;
+        }
+        .wo-dialog-subtitle {
+            font-size: 0.8rem;
+            color: rgba(148,163,184,0.9);
+        }
+        .wo-dialog-close {
+            margin-left: auto;
+            width: 30px;
+            height: 30px;
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.5);
+            background: radial-gradient(circle at top left, rgba(51,65,85,0.9), rgba(15,23,42,0.95));
+            color: #e5e7eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+        }
+        .wo-dialog-close:hover {
+            background: radial-gradient(circle at top left, rgba(59,130,246,0.95), rgba(15,23,42,0.95));
+            border-color: rgba(59,130,246,0.9);
+            transform: translateY(-1px);
+        }
+        .wo-dialog-close:active {
+            transform: translateY(0);
+        }
+        .wo-dialog-body {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 1rem;
+            margin-top: 0.1rem;
+        }
+        .wo-dialog-section-title {
+            font-size: 0.82rem;
+            color: rgba(148,163,184,0.9);
+            margin-bottom: 0.3rem;
+        }
+        .wo-dialog-meta {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.45rem 0.9rem;
+            font-size: 0.82rem;
+            color: rgba(226,232,240,0.9);
+        }
+        .wo-dialog-meta-label {
+            color: rgba(148,163,184,0.9);
+            margin-right: 0.2rem;
+        }
+        .wo-dialog-defects {
+            border-radius: 12px;
+            border: 1px solid rgba(51,65,85,0.9);
+            background: radial-gradient(circle at top left, rgba(30,64,175,0.32), rgba(15,23,42,0.96));
+            padding: 0.6rem 0.75rem;
+            font-size: 0.8rem;
+        }
+        .wo-dialog-defects-list {
+            max-height: 260px;
+            overflow: auto;
+            margin-top: 0.4rem;
+        }
+        .wo-dialog-defect-item {
+            display: grid;
+            grid-template-columns: 1.2fr 1.3fr;
+            gap: 0.25rem 0.6rem;
+            padding: 0.45rem 0.5rem;
+            border-radius: 10px;
+            border: 1px solid rgba(51,65,85,0.85);
+            background: linear-gradient(135deg, rgba(15,23,42,0.96), rgba(15,23,42,0.86));
+            margin-bottom: 0.35rem;
+        }
+        .wo-dialog-defect-item:last-child {
+            margin-bottom: 0;
+        }
+        .wo-dialog-defect-item strong {
+            color: rgba(248,250,252,0.96);
+        }
+        .wo-dialog-defect-item span {
+            color: rgba(148,163,184,0.95);
+        }
+        .wo-dialog-status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            border: 1px solid rgba(59,130,246,0.7);
+            background: radial-gradient(circle at top left, rgba(37,99,235,0.5), rgba(15,23,42,0.98));
+            color: #e5e7eb;
+        }
+        .wo-dialog-status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(56,189,248,0.95);
+            box-shadow: 0 0 0 4px rgba(56,189,248,0.22);
+        }
+
+        /* 小巧的“查看工单”按钮 */
+        .wo-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            border: 1px solid rgba(56,189,248,0.75);
+            background: radial-gradient(circle at top left, rgba(8,47,73,0.9), rgba(15,23,42,0.96));
+            color: rgba(224,242,254,0.96);
+            font-size: 0.76rem;
+            cursor: pointer;
+            transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+            white-space: nowrap;
+        }
+        .wo-pill-btn svg {
+            width: 12px;
+            height: 12px;
+        }
+        .wo-pill-btn:hover {
+            background: radial-gradient(circle at top left, rgba(56,189,248,0.96), rgba(15,23,42,0.98));
+            border-color: rgba(56,189,248,0.95);
+            box-shadow: 0 0 18px rgba(56,189,248,0.35);
+            transform: translateY(-0.5px);
+        }
+        .wo-pill-btn:active {
+            transform: translateY(0.5px) scale(0.99);
+            box-shadow: 0 0 8px rgba(56,189,248,0.28);
+        }
+

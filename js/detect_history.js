@@ -10,6 +10,13 @@
     const filterSeverityEl = document.getElementById('filterSeverity');
     const clearFiltersBtn = document.getElementById('btnClearFilters');
     const filterCountEl = document.getElementById('filterCount');
+    const woOverlay = document.getElementById('woOverlay');
+    const woDialog = document.getElementById('woDialog');
+    const woDialogClose = document.getElementById('woDialogClose');
+    const woDialogSubtitle = document.getElementById('woDialogSubtitle');
+    const woDialogMeta = document.getElementById('woDialogMeta');
+    const woDefectCount = document.getElementById('woDefectCount');
+    const woDefectList = document.getElementById('woDefectList');
 
     let allItems = [];
     let shownItems = [];
@@ -68,7 +75,14 @@
         tableBody.innerHTML = items.map((item, idx) => {
             const reviewText = mapReviewStatus(item.review_status);
             const workOrderBtn = item.work_order_id
-                ? `<button type="button" class="btn-small" data-work-id="${item.work_order_id}">查看工单</button>`
+                ? `
+                    <button type="button" class="wo-pill-btn" data-work-id="${item.work_order_id}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 9h6M9 13h3" stroke-linecap="round" stroke-linejoin="round"></path>
+                            <path d="M5 5a2 2 0 0 1 2-2h7.172a2 2 0 0 1 1.414.586l3.828 3.828A2 2 0 0 1 20 8.828V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5z" stroke-linecap="round" stroke-linejoin="round"></path>
+                        </svg>
+                        <span>查看工单</span>
+                    </button>`
                 : '<span style="opacity:0.5;">暂无</span>';
             const remarks = item.remarks || '-';
             const sev = getSeverityLevel(item.severity);
@@ -103,6 +117,81 @@
         if (s.includes('中') || /medium/i.test(s) || s === '2') return { label: s, cls: 'sev-med' };
         if (s.includes('轻') || /low/i.test(s) || s === '1') return { label: s, cls: 'sev-low' };
         return { label: s, cls: 'sev-default' };
+    }
+
+    function formatDateTimeToHour(val) {
+        if (!val) return '-';
+        const s = String(val);
+        const idxT = s.indexOf('T');
+        const base = idxT >= 0 ? s.replace('T', ' ') : s;
+        return base.slice(0, 16);
+    }
+
+    function openWorkOrderModal(orderId) {
+        if (!woOverlay || !woDialogMeta || !woDefectList || !woDialogSubtitle || !woDefectCount) return;
+        woOverlay.classList.add('visible');
+        woDialogSubtitle.textContent = `工单 ID：${orderId} · 正在加载...`;
+        woDialogMeta.innerHTML = '';
+        woDefectList.innerHTML = '';
+        woDefectCount.textContent = '-';
+
+        fetch(API_BASE + '/api/work-orders/' + encodeURIComponent(String(orderId)))
+            .then(r => r.json().then(data => ({ ok: r.ok, data })))
+            .then(({ ok, data }) => {
+                if (!ok) {
+                    const msg = Array.isArray(data.detail)
+                        ? (data.detail[0]?.msg || '加载工单失败')
+                        : (data.detail || '加载工单失败');
+                    throw new Error(msg);
+                }
+                const metaHtml = `
+                    <div><span class="wo-dialog-meta-label">工单号</span>${escapeHtml(data.order_no || '-')}</div>
+                    <div><span class="wo-dialog-meta-label">状态</span><span class="wo-dialog-status-chip"><span class="wo-dialog-status-dot"></span>${escapeHtml(data.status_text || '')}</span></div>
+                    <div><span class="wo-dialog-meta-label">桥梁</span>${escapeHtml(data.bridge_name || '-')}</div>
+                    <div><span class="wo-dialog-meta-label">地址</span>${escapeHtml(data.bridge_address || '-')}</div>
+                    <div><span class="wo-dialog-meta-label">单位</span>${escapeHtml(data.unit || '-')}</div>
+                    <div><span class="wo-dialog-meta-label">派发时间</span>${formatDateTimeToHour(data.dispatch_time)}</div>
+                    <div><span class="wo-dialog-meta-label">要求完成</span>${formatDateTimeToHour(data.deadline)}</div>
+                    <div><span class="wo-dialog-meta-label">备注</span>${escapeHtml(data.remarks || '无')}</div>
+                `;
+                woDialogMeta.innerHTML = metaHtml;
+                const defects = Array.isArray(data.defects) ? data.defects : [];
+                woDefectCount.textContent = defects.length;
+                if (!defects.length) {
+                    woDefectList.innerHTML = '<div style="color:rgba(148,163,184,0.9);padding-top:0.25rem;">暂无关联病害记录</div>';
+                } else {
+                    woDefectList.innerHTML = defects.map((d, idx) => {
+                        const sev = getSeverityLevel(d.severity);
+                        return `
+                            <div class="wo-dialog-defect-item">
+                                <div>
+                                    <strong>#${idx + 1} ${escapeHtml(d.defect_type || '-')}</strong><br>
+                                    <span>${escapeHtml(d.geom_params || '-')}</span>
+                                </div>
+                                <div>
+                                    <span style="display:inline-block;margin-bottom:0.15rem;">
+                                        <span class="severity-badge ${sev.cls}">${escapeHtml(sev.label)}</span>
+                                    </span><br>
+                                    <span>${escapeHtml(d.remarks || '无备注')}</span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                woDialogSubtitle.textContent = `工单号：${data.order_no || '-'} · 病害 ${defects.length} 条`;
+            })
+            .catch(e => {
+                woDialogSubtitle.textContent = e.message || '加载工单失败';
+                woDialogMeta.innerHTML = '<div style="color:#fca5a5;">加载工单详情失败</div>';
+                if (window.showToast) {
+                    showToast(e.message || '加载工单详情失败', { type: 'error' });
+                }
+            });
+    }
+
+    function closeWorkOrderModal() {
+        if (!woOverlay) return;
+        woOverlay.classList.remove('visible');
     }
 
     function isReviewed(item) {
@@ -204,6 +293,12 @@
     // 绑定行点击事件（只绑定一次）
     if (tableBody) {
         tableBody.addEventListener('click', (e) => {
+            const btn = e.target.closest('.wo-pill-btn');
+            if (btn && btn.dataset.workId) {
+                e.stopPropagation();
+                openWorkOrderModal(btn.dataset.workId);
+                return;
+            }
             const tr = e.target.closest('tr.result-row');
             if (!tr) return;
             const idx = parseInt(tr.getAttribute('data-idx'), 10);
@@ -215,6 +310,17 @@
                 else row.classList.remove('active');
             });
             renderPreview(shownItems[idx]);
+        });
+    }
+
+    if (woDialogClose) {
+        woDialogClose.addEventListener('click', closeWorkOrderModal);
+    }
+    if (woOverlay) {
+        woOverlay.addEventListener('click', (e) => {
+            if (e.target === woOverlay) {
+                closeWorkOrderModal();
+            }
         });
     }
 
