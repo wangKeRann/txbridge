@@ -445,3 +445,15 @@
             cursor: not-allowed;
         }
 
+        /* ============== 历史记录页专属微调：缩小上方两张缩略图，给下方筛选留更多空间 ============== */
+        .history-page .image-display-area {
+            height: 45%;
+        }
+        .history-page .image-box {
+            padding: 0.8rem;
+        }
+        .history-page .box-title {
+            top: 0.75rem;
+            left: 0.75rem;
+        }
+

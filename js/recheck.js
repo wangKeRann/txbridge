@@ -199,7 +199,7 @@ cycleSelect.addEventListener('change', () => {
     else resetViewer('请选择有检测结果的巡检周期');
 });
 
-// 键盘：左右切换、Space 确认高危、Del 模型误判
+// 键盘：左右切换、Space 确认高危、Del 模型误判、Ctrl+A 全选/取消全选高危列表
 window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') {
         if (pendingItems && currentIndex > 0) {
@@ -219,8 +219,26 @@ window.addEventListener('keydown', (e) => {
         e.preventDefault();
         if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
         btnConfirmMisjudge?.click();
+    } else if (e.ctrlKey && (e.key === 'a' || e.key === 'A')) {
+        // 在输入框里保留默认全选行为
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        toggleSelectAllHighRisk();
     }
 });
+
+// 一键全选/取消全选 高危列表中的复选框
+function toggleSelectAllHighRisk() {
+    const checks = Array.from(document.querySelectorAll('.hr-check'));
+    if (checks.length === 0) return;
+    const allChecked = checks.every(c => c.checked);
+    const target = !allChecked;
+    checks.forEach(c => {
+        c.checked = target;
+    });
+    updateSelectedCount();
+}
 
 function getCurrentCycleId() {
     return cycleSelect.value ? parseInt(cycleSelect.value, 10) : null;

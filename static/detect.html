@@ -84,7 +84,14 @@
             </div>
 
             <div class="data-table-area glass-panel">
-                <div class="group-title" style="margin-bottom: 0;">检测结果明细</div>
+                <div class="group-title" style="margin-bottom: 0; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+                    <span>检测结果明细</span>
+                    <div class="radio-group" id="resultKindFilters" style="margin:0; gap:0.75rem; flex-wrap:wrap;">
+                        <label class="radio-label"><input type="radio" name="resultKindFilter" value="both" checked> 检测+分割</label>
+                        <label class="radio-label"><input type="radio" name="resultKindFilter" value="detect"> 仅检测</label>
+                        <label class="radio-label"><input type="radio" name="resultKindFilter" value="segment"> 仅分割</label>
+                    </div>
+                </div>
                 <div class="table-wrapper">
                     <table>
                         <thead>

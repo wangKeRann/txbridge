@@ -6,9 +6,11 @@ let selectedFile = null;
 let batchFiles = [];
 let batchRunning = false;
 let currentResultRows = [];
+let allResultRows = [];
 let activeResultIndex = -1;
 let baselineKeys = new Set();
 const pendingRemarkSave = new Map(); // resultId -> timeoutId
+let resultKindFilter = 'both'; // both | detect | segment
 
 function getRowKey(r) {
     if (!r || typeof r !== 'object') return '';
@@ -43,6 +45,7 @@ const batchProgressWrap = document.getElementById('batchProgressWrap');
 const batchProgressText = document.getElementById('batchProgressText');
 const batchProgressName = document.getElementById('batchProgressName');
 const batchProgressBar = document.getElementById('batchProgressBar');
+const resultKindFilterEls = Array.from(document.querySelectorAll('input[name="resultKindFilter"]'));
 
 // 防止侧栏内任何表单提交导致整页刷新（如按 Enter）
 const detectSidebarForm = document.getElementById('detectSidebarForm');
@@ -89,6 +92,31 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function getResultKind(row) {
+    if (!row || typeof row !== 'object') return 'unknown';
+    // 后端约定：op=1 分割(Mask)，op=2 检测(Box)
+    if (row.op === 1 || row.op === '1') return 'segment';
+    if (row.op === 2 || row.op === '2') return 'detect';
+    return 'unknown'; // 缺字段时仅在“检测+分割”里展示
+}
+
+function applyResultKindFilter(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (resultKindFilter === 'detect') return list.filter(r => getResultKind(r) === 'detect');
+    if (resultKindFilter === 'segment') return list.filter(r => getResultKind(r) === 'segment');
+    return list; // both：包含 unknown
+}
+
+function rerenderWithFilters() {
+    currentResultRows = applyResultKindFilter(allResultRows);
+    activeResultIndex = -1;
+    renderResultTable(currentResultRows);
+    // 同步清空右侧预览（避免预览与表格不一致）
+    if (!currentResultRows || currentResultRows.length === 0) {
+        resultPlaceholder.innerHTML = '等待检测...';
+    }
 }
 
 async function saveRemarks(resultId, remarks) {
@@ -276,6 +304,7 @@ cycleSelect.addEventListener('change', () => {
 async function initBaselineForCycle(cycleId) {
     baselineKeys = new Set();
     currentResultRows = [];
+    allResultRows = [];
     activeResultIndex = -1;
     resultTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);">本次会话暂无检测结果，请先进行检测</td></tr>';
 
@@ -295,10 +324,18 @@ async function loadCycleResults(cycleId) {
         const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + cycleId);
         const rows = await r.json();
         const allRows = Array.isArray(rows) ? rows : [];
-        const filtered = allRows.filter(row => !baselineKeys.has(getRowKey(row)));
-        currentResultRows = filtered;
-        activeResultIndex = -1;
-        renderResultTable(filtered);
+        // 只把“本次会话中新产生”的结果追加到尾部，已有的不重复插入
+        const existingKeys = new Set(allResultRows.map(row => getRowKey(row)));
+        const filtered = [];
+        allRows.forEach(row => {
+            const key = getRowKey(row);
+            if (baselineKeys.has(key)) return;      // 过滤掉会话前的历史结果
+            if (existingKeys.has(key)) return;      // 已在当前明细中的不再重复
+            existingKeys.add(key);
+            filtered.push(row);                     // 作为新结果追加
+        });
+        allResultRows = allResultRows.concat(filtered);
+        rerenderWithFilters();
     } catch (e) {
         console.error(e);
     }
@@ -536,3 +573,15 @@ startBtn.addEventListener('click', async (e) => {
 });
 
 init();
+
+// 结果类型筛选（检测/分割/全部）
+if (resultKindFilterEls && resultKindFilterEls.length > 0) {
+    resultKindFilterEls.forEach(el => {
+        el.addEventListener('change', () => {
+            const checked = document.querySelector('input[name="resultKindFilter"]:checked');
+            const v = checked?.value;
+            resultKindFilter = (v === 'detect' || v === 'segment' || v === 'both') ? v : 'both';
+            rerenderWithFilters();
+        });
+    });
+}
