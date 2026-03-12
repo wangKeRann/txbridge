@@ -557,6 +557,23 @@
             max-height: 260px;
             overflow: auto;
             margin-top: 0.4rem;
+            /* 与整体风格一致的细滚动条 */
+            scrollbar-width: thin;
+            scrollbar-color: rgba(96,165,250,0.75) transparent;
+        }
+        .wo-dialog-defects-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        .wo-dialog-defects-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .wo-dialog-defects-list::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, rgba(96,165,250,0.9), rgba(56,189,248,0.7));
+            border-radius: 999px;
+            border: 2px solid rgba(15,23,42,0.95);
+        }
+        .wo-dialog-defects-list::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, rgba(96,165,250,1), rgba(56,189,248,0.9));
         }
         .wo-dialog-defect-item {
             display: grid;
