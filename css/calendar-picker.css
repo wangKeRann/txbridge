@@ -11,6 +11,18 @@
     outline: none;
 }
 
+/* 工单页“要求完成时间”内的日期输入稍微缩窄，给小时下拉留出空间 */
+#woDeadlineWrap .date-dropdown-input {
+    max-width: 130px;
+    padding: 0.52rem 0.65rem;
+    font-size: 0.88rem;
+}
+
+/* 工单页小时下拉稍微放大，便于阅读时间 */
+#woDeadlineHour.custom-select {
+    width: 130px !important;
+}
+
 .date-dropdown-input::placeholder {
     color: rgba(255, 255, 255, 0.4);
 }

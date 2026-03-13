@@ -94,11 +94,11 @@ async function loadPrefill(projectId, cycleId) {
         prefillBox.innerHTML = `
             <div>桥梁：${escapeHtml(data.bridge_name || '-')}</div>
             <div>地址：${escapeHtml(data.bridge_address || '-')}</div>
-            <div>单位：${escapeHtml(data.unit || '-')}</div>
+            <div>负责人：${escapeHtml(data.unit || '-')}</div>
             <div>周期：${escapeHtml(data.cycle_start_date || '-')} ~ ${escapeHtml(data.cycle_end_date || '-')}</div>
             <div>可派发高危数量：${data.high_risk_count ?? 0}</div>
         `;
-        // 将单位用于 create payload
+        // 将负责人信息用于 create payload（字段仍为 unit）
         prefillBox.dataset.unit = data.unit || '';
     } catch (e) {
         prefillBox.textContent = e.message || '加载失败';
