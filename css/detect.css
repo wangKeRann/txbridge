@@ -612,6 +612,68 @@
             background: rgba(56,189,248,0.95);
             box-shadow: 0 0 0 4px rgba(56,189,248,0.22);
         }
+        .wo-dialog-status-chip.repaired {
+            border-color: rgba(34,197,94,0.8);
+            background: radial-gradient(circle at top left, rgba(22,163,74,0.5), rgba(15,23,42,0.98));
+            color: #86efac;
+        }
+        .wo-dialog-status-chip.pending {
+            border-color: rgba(239,68,68,0.8);
+            background: radial-gradient(circle at top left, rgba(220,38,38,0.5), rgba(15,23,42,0.98));
+            color: #fca5a5;
+        }
+        .wo-defect-report-pics {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-start;
+            margin-top: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .wo-defect-pic-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+        .wo-defect-pic-label {
+            font-size: 0.8rem;
+            color: rgba(148,163,184,0.95);
+        }
+        .wo-defect-report-pics img {
+            width: 220px;
+            min-width: 180px;
+            height: 165px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 1px solid rgba(51,65,85,0.9);
+        }
+        .wo-defect-pic-placeholder {
+            width: 220px;
+            min-width: 180px;
+            height: 165px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            border: 1px dashed rgba(51,65,85,0.9);
+            color: rgba(255,255,255,0.4);
+            font-size: 0.85rem;
+        }
+        .wo-defect-report-remark {
+            font-size: 0.78rem;
+            color: rgba(148,163,184,0.95);
+            margin-top: 0.3rem;
+            line-height: 1.45;
+        }
+        .wo-history-row {
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .wo-history-row:hover {
+            background: rgba(59,130,246,0.12);
+        }
+        .wo-history-row.status-done {
+            border-left: 3px solid rgba(34,197,94,0.7);
+        }
 
         /* 小巧的“查看工单”按钮 */
         .wo-pill-btn {

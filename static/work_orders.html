@@ -120,6 +120,29 @@
         </main>
     </div>
 
+    <!-- 工单详情弹层：汇报工作（工人提交的修复信息） -->
+    <div id="woDetailOverlay" class="wo-overlay" aria-hidden="true">
+        <div class="wo-dialog" role="dialog" aria-labelledby="woDetailTitle">
+            <div class="wo-dialog-header">
+                <div>
+                    <div id="woDetailTitle" class="wo-dialog-title">工单详情</div>
+                    <div id="woDetailSubtitle" class="wo-dialog-subtitle">—</div>
+                </div>
+                <button type="button" class="wo-dialog-close" id="woDetailClose" aria-label="关闭">×</button>
+            </div>
+            <div class="wo-dialog-body">
+                <div>
+                    <div class="wo-dialog-section-title">工单概要</div>
+                    <div id="woDetailMeta" class="wo-dialog-meta"></div>
+                </div>
+                <div class="wo-dialog-defects">
+                    <div class="wo-dialog-section-title">病害与修复汇报</div>
+                    <div id="woDetailDefectsList" class="wo-dialog-defects-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="../js/config.js"></script>
     <script src="../js/toast.js"></script>
     <script src="../js/calendar-picker.js"></script>

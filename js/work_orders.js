@@ -171,8 +171,9 @@ async function loadHistory(projectId) {
             const dispatchTime = formatDateTimeToHour(item.dispatch_time);
             const deadline = formatDateTimeToHour(item.deadline);
             const statusText = item.status_text || formatStatus(item.status);
+            const rowClass = item.status === 2 ? 'wo-history-row status-done' : 'wo-history-row';
             return `
-                <tr>
+                <tr class="${rowClass}" data-order-id="${item.id}" title="点击查看汇报详情">
                     <td title="${escapeHtml(item.order_no || '')}">${escapeHtml(item.order_no || '-')}</td>
                     <td>${escapeHtml(item.bridge_name || '-')}</td>
                     <td>${escapeHtml(item.unit || '-')}</td>
@@ -186,6 +187,88 @@ async function loadHistory(projectId) {
     } catch (e) {
         historyBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f38ba8;padding:2rem;">加载历史工单失败</td></tr>';
         if (window.showToast) showToast(e.message || '加载历史工单失败', { type: 'error' });
+    }
+}
+
+function openOrderDetail(orderId) {
+    const overlay = document.getElementById('woDetailOverlay');
+    const titleEl = document.getElementById('woDetailTitle');
+    const subtitleEl = document.getElementById('woDetailSubtitle');
+    const metaEl = document.getElementById('woDetailMeta');
+    const listEl = document.getElementById('woDetailDefectsList');
+    if (!overlay || !titleEl || !listEl) return;
+
+    overlay.classList.remove('visible');
+    overlay.setAttribute('aria-hidden', 'true');
+    titleEl.textContent = '加载中...';
+    subtitleEl.textContent = '';
+    metaEl.innerHTML = '';
+    listEl.innerHTML = '<div style="padding:1rem;text-align:center;color:rgba(255,255,255,0.5);">加载中...</div>';
+
+    overlay.classList.add('visible');
+    overlay.setAttribute('aria-hidden', 'false');
+
+    fetch(API_BASE + `/api/work-orders/${orderId}`)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.id) {
+                titleEl.textContent = '加载失败';
+                listEl.innerHTML = '<div style="padding:1rem;color:#f38ba8;">未获取到工单详情</div>';
+                return;
+            }
+            titleEl.textContent = escapeHtml(data.order_no || '工单详情');
+            subtitleEl.textContent = [data.bridge_name, data.status_text].filter(Boolean).join(' · ') || '—';
+
+            metaEl.innerHTML = `
+                <span class="wo-dialog-meta-label">桥梁</span><span>${escapeHtml(data.bridge_name || '-')}</span>
+                <span class="wo-dialog-meta-label">地址</span><span>${escapeHtml(data.bridge_address || '-')}</span>
+                <span class="wo-dialog-meta-label">负责人</span><span>${escapeHtml(data.unit || '-')}</span>
+                <span class="wo-dialog-meta-label">要求完成</span><span>${escapeHtml(data.deadline || '-')}</span>
+                <span class="wo-dialog-meta-label">派发时间</span><span>${escapeHtml(data.dispatch_time || '-')}</span>
+                <span class="wo-dialog-meta-label">备注</span><span>${escapeHtml(data.remarks || '-')}</span>
+            `;
+
+            const defects = Array.isArray(data.defects) ? data.defects : [];
+            if (defects.length === 0) {
+                listEl.innerHTML = '<div style="padding:0.75rem;color:rgba(255,255,255,0.5);">该工单暂无病害明细</div>';
+                return;
+            }
+            listEl.innerHTML = defects.map(d => {
+                const repaired = Number(d.repair_status) === 1;
+                const statusClass = repaired ? 'repaired' : 'pending';
+                const statusText = repaired ? '已修复' : '待修复';
+                const rawUrl = toAbsUrl(d.raw_url);
+                const repairPicUrl = toAbsUrl(d.repair_pic_url);
+                const beforeImg = rawUrl ? `<img src="${rawUrl}" alt="处理前">` : '<span class="wo-defect-pic-placeholder">无图</span>';
+                const afterImg = repairPicUrl ? `<img src="${repairPicUrl}" alt="处理后">` : '<span class="wo-defect-pic-placeholder">未上传修复图</span>';
+                const picsHtml = `
+                    <div class="wo-defect-pic-wrap"><span class="wo-defect-pic-label">处理前</span>${beforeImg}</div>
+                    <div class="wo-defect-pic-wrap"><span class="wo-defect-pic-label">处理后</span>${afterImg}</div>
+                `;
+                const remark = escapeHtml(d.repair_remark || '—');
+                const repairedAt = d.repaired_at ? escapeHtml(d.repaired_at) : '—';
+                return `
+                    <div class="wo-dialog-defect-item">
+                        <strong>${escapeHtml(d.defect_type || '-')}</strong>
+                        <span class="wo-dialog-status-chip ${statusClass}">${statusText}</span>
+                        <span style="grid-column:1/-1;color:rgba(148,163,184,0.9);">${escapeHtml(d.severity || '-')}</span>
+                        <div class="wo-defect-report-pics" style="grid-column:1/-1;">${picsHtml}</div>
+                        <div class="wo-defect-report-remark" style="grid-column:1/-1;">备注：${remark} · 处理时间：${repairedAt}</div>
+                    </div>
+                `;
+            }).join('');
+        })
+        .catch(() => {
+            titleEl.textContent = '加载失败';
+            listEl.innerHTML = '<div style="padding:1rem;color:#f38ba8;">网络错误，请稍后重试</div>';
+        });
+}
+
+function closeOrderDetail() {
+    const overlay = document.getElementById('woDetailOverlay');
+    if (overlay) {
+        overlay.classList.remove('visible');
+        overlay.setAttribute('aria-hidden', 'true');
     }
 }
 
@@ -336,6 +419,21 @@ async function init() {
         await loadPrefill(pid, cid);
         await loadCandidates(pid, cid);
     });
+
+    if (historyBody) {
+        historyBody.addEventListener('click', (e) => {
+            const row = e.target.closest('.wo-history-row');
+            if (row && row.dataset.orderId) openOrderDetail(row.dataset.orderId);
+        });
+    }
+    const woDetailClose = document.getElementById('woDetailClose');
+    if (woDetailClose) woDetailClose.addEventListener('click', closeOrderDetail);
+    const woDetailOverlay = document.getElementById('woDetailOverlay');
+    if (woDetailOverlay) {
+        woDetailOverlay.addEventListener('click', (e) => {
+            if (e.target === woDetailOverlay) closeOrderDetail();
+        });
+    }
 
     if (btnDispatch) {
         btnDispatch.addEventListener('click', async () => {
