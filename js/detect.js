@@ -66,13 +66,13 @@ function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+/** 图片/上传资源 URL：同源，避免混合内容。path 如 /uploads/xxx.jpg 直接使用，请求当前站点。 */
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
     if (!u) return '';
     if (/^https?:\/\//i.test(u)) return u;
-    // 兼容后端返回 '/uploads/..' 或 'uploads/..'
-    if (u.startsWith('/')) return API_BASE + u;
-    return API_BASE + '/' + u;
+    if (u.startsWith('/')) return u;
+    return '/' + u;
 }
 
 function getSeverityLevel(raw) {
@@ -96,7 +96,7 @@ function escapeHtml(str) {
 
 function getResultKind(row) {
     if (!row || typeof row !== 'object') return 'unknown';
-    // 后端约定：op=1 分割(Mask)，op=2 检测(Box)
+    // 后端约定：op=1 检测(Box)，op=2 分割(Mask)
     if (row.op === 1 || row.op === '1') return 'segment';
     if (row.op === 2 || row.op === '2') return 'detect';
     return 'unknown'; // 缺字段时仅在“检测+分割”里展示
@@ -120,7 +120,7 @@ function rerenderWithFilters() {
 }
 
 async function saveRemarks(resultId, remarks) {
-    const url = API_BASE + '/api/detection-results/' + encodeURIComponent(String(resultId));
+    const url = API_BASE + '/detection-results/' + encodeURIComponent(String(resultId));
     const payload = { remarks: remarks ?? '' };
 
     async function doReq(method) {
@@ -148,8 +148,9 @@ async function saveRemarks(resultId, remarks) {
 
 function getOpFromUI() {
     const outModeRadio = document.querySelector('input[name="outMode"]:checked');
-    let op = 2; // 默认矩形框 Box
-    if (outModeRadio && outModeRadio.value === 'mask') op = 1; // Mask
+    // 后端约定：op=1 检测(Box)，op=2 分割(Mask)
+    let op = 1; // 默认矩形框 Box = 检测
+    if (outModeRadio && outModeRadio.value === 'mask') op = 2; // Mask = 分割
     return op;
 }
 
@@ -195,7 +196,7 @@ async function detectOneFile(file, projectId, cycleId) {
     fd.append('iou', 0.45);
     fd.append('op', getOpFromUI());
 
-    const r = await fetch(API_BASE + '/api/detect', { method: 'POST', body: fd });
+    const r = await fetch(API_BASE + '/detect', { method: 'POST', body: fd });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
         const msg = Array.isArray(data.detail)
@@ -221,7 +222,7 @@ async function init() {
     const urlCycleId = params.get('cycle_id');
 
     try {
-        const r = await fetch(API_BASE + '/api/projects-and-cycles');
+        const r = await fetch(API_BASE + '/projects-and-cycles');
         projectsData = await r.json();
         if (!projectsData || projectsData.length === 0) {
             const go = await showConfirm('检测到您还未创建任何巡检项目，<br>是否前往【项目管理】创建？', {
@@ -309,7 +310,7 @@ async function initBaselineForCycle(cycleId) {
     resultTableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);">本次会话暂无检测结果，请先进行检测</td></tr>';
 
     try {
-        const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + cycleId);
+        const r = await fetch(API_BASE + '/detection-results?cycle_id=' + cycleId);
         const rows = await r.json();
         const allRows = Array.isArray(rows) ? rows : [];
         allRows.forEach(row => baselineKeys.add(getRowKey(row)));
@@ -321,7 +322,7 @@ async function initBaselineForCycle(cycleId) {
 
 async function loadCycleResults(cycleId) {
     try {
-        const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + cycleId);
+        const r = await fetch(API_BASE + '/detection-results?cycle_id=' + cycleId);
         const rows = await r.json();
         const allRows = Array.isArray(rows) ? rows : [];
         // 只把“本次会话中新产生”的结果追加到尾部，已有的不重复插入

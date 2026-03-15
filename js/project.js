@@ -47,7 +47,7 @@ function closeModal(id) {
 
 async function loadProjects() {
     try {
-        const r = await fetch(API_BASE + '/api/projects');
+        const r = await fetch(API_BASE + '/projects');
         const projects = await r.json();
         const list = document.getElementById('projectList');
         const hint = document.getElementById('projectEmptyHint');
@@ -86,8 +86,8 @@ async function selectProject(id) {
 
     try {
         const [projRes, cyclesRes] = await Promise.all([
-            fetch(API_BASE + '/api/projects/' + id),
-            fetch(API_BASE + '/api/cycles?project_id=' + id)
+            fetch(API_BASE + '/projects/' + id),
+            fetch(API_BASE + '/cycles?project_id=' + id)
         ]);
         if (!projRes.ok) throw new Error('加载项目失败');
         if (!cyclesRes.ok) throw new Error('加载周期失败');
@@ -134,7 +134,7 @@ async function selectProject(id) {
                 e.stopPropagation();
                 if (!(await showConfirm('确定删除该巡检周期？<br>相关检测数据也将一并删除。', { confirmText: '删除', cancelText: '取消' }))) return;
                 try {
-                    const r = await fetch(API_BASE + '/api/cycles/' + c.id, { method: 'DELETE' });
+                    const r = await fetch(API_BASE + '/cycles/' + c.id, { method: 'DELETE' });
                     if (!r.ok) throw new Error('删除失败');
                     showToast('已删除', { type: 'success' });
                     selectProject(id);
@@ -182,7 +182,7 @@ async function submitProject() {
         if (tags.length > 0) {
             payload.tags = tags;
         }
-        const r = await fetch(API_BASE + '/api/projects', {
+        const r = await fetch(API_BASE + '/projects', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -251,7 +251,7 @@ async function submitCycle() {
         end_date: String(finalEnd || startStr).trim()
     };
     try {
-        const r = await fetch(API_BASE + '/api/cycles', {
+        const r = await fetch(API_BASE + '/cycles', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -287,7 +287,7 @@ async function submitCycle() {
                 e.stopPropagation();
                 if (!(await showConfirm('确定删除该巡检周期？<br>相关检测数据也将一并删除。', { confirmText: '删除', cancelText: '取消' }))) return;
                 try {
-                    const resp = await fetch(API_BASE + '/api/cycles/' + data.id, { method: 'DELETE' });
+                    const resp = await fetch(API_BASE + '/cycles/' + data.id, { method: 'DELETE' });
                     if (!resp.ok) throw new Error('删除失败');
                     showToast('已删除', { type: 'success' });
                     card.remove();
@@ -346,7 +346,7 @@ document.getElementById('projectList').addEventListener('click', async (e) => {
             return;
         }
         try {
-            const r = await fetch(API_BASE + '/api/projects/' + id, { method: 'DELETE' });
+            const r = await fetch(API_BASE + '/projects/' + id, { method: 'DELETE' });
             const data = await r.json().catch(() => ({}));
             if (!r.ok) throw new Error(Array.isArray(data.detail) ? (data.detail[0]?.msg || '删除失败') : (data.detail || '删除失败'));
             if (currentProjectId === id) {

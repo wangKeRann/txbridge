@@ -36,12 +36,13 @@
         return `<img src="${thumb}" alt="检测结果" style="width:80px;height:60px;object-fit:cover;border-radius:4px;">`;
     }
 
+    /** 图片/上传资源 URL：同源，避免混合内容。path 如 /uploads/xxx.jpg 直接使用。 */
     function toAbsUrl(maybeUrl) {
         const u = String(maybeUrl ?? '').trim();
         if (!u) return '';
         if (/^https?:\/\//i.test(u)) return u;
-        if (u.startsWith('/')) return API_BASE + u;
-        return API_BASE + '/' + u;
+        if (u.startsWith('/')) return u;
+        return '/' + u;
     }
 
     function renderPreview(item) {
@@ -135,7 +136,7 @@
         woDefectList.innerHTML = '';
         woDefectCount.textContent = '-';
 
-        fetch(API_BASE + '/api/work-orders/' + encodeURIComponent(String(orderId)))
+        fetch(API_BASE + '/work-orders/' + encodeURIComponent(String(orderId)))
             .then(r => r.json().then(data => ({ ok: r.ok, data })))
             .then(({ ok, data }) => {
                 if (!ok) {
@@ -267,7 +268,7 @@
         }
 
         try {
-            const r = await fetch(API_BASE + '/api/detection-results?cycle_id=' + encodeURIComponent(cycleId));
+            const r = await fetch(API_BASE + '/detection-results?cycle_id=' + encodeURIComponent(cycleId));
             const data = await r.json();
             if (!r.ok) {
                 const msg = Array.isArray(data.detail)

@@ -1,10 +1,7 @@
 /**
- * API 配置 - 便于后期切换环境与调试
- * 修改 API_BASE 即可切换后端地址，无需改动业务代码
+ * API 配置 - 与 Nginx location /api/ { proxy_pass http://127.0.0.1:8080/; } 对应
+ * 前端请求 baseURL 为 https://txbridge.cn/api，业务代码路径不再带 /api 前缀
  */
 (function () {
-    // 可选配置：
-    // 本地开发: 'http://127.0.0.1:8080'
-    // 阿里云:   'http://47.110.239.162:8080'
-    window.API_BASE = 'http://47.110.239.162:8080';
+    window.API_BASE = 'https://txbridge.cn/api';
 })();

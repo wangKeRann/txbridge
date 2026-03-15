@@ -1,5 +1,5 @@
 /* 维修工单派发页 */
-const API_BASE = window.API_BASE || 'http://127.0.0.1:8080';
+const API_BASE = window.API_BASE;
 
 const projectSelect = document.getElementById('woProjectSelect');
 const cycleSelect = document.getElementById('woCycleSelect');
@@ -19,12 +19,13 @@ let preselectedIds = [];
 let deadlinePicker = null;
 let historyOrders = [];
 
+/** 图片/上传资源 URL：同源，避免混合内容。path 如 /uploads/xxx.jpg 直接使用，请求当前站点。 */
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
     if (!u) return '';
     if (/^https?:\/\//i.test(u)) return u;
-    if (u.startsWith('/')) return API_BASE + u;
-    return API_BASE + '/' + u;
+    if (u.startsWith('/')) return u;
+    return '/' + u;
 }
 
 function escapeHtml(str) {
@@ -85,7 +86,7 @@ async function loadPrefill(projectId, cycleId) {
     if (!prefillBox) return;
     prefillBox.textContent = '加载中...';
     try {
-        const r = await fetch(API_BASE + `/api/work-orders/prefill?project_id=${projectId}&cycle_id=${cycleId}`);
+        const r = await fetch(API_BASE + `/work-orders/prefill?project_id=${projectId}&cycle_id=${cycleId}`);
         const data = await r.json();
         if (!r.ok) {
             const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
@@ -135,7 +136,7 @@ async function loadCandidates(projectId, cycleId) {
     candidates = [];
     if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">加载中...</td></tr>';
     try {
-        const r = await fetch(API_BASE + `/api/work-orders/candidates?project_id=${projectId}&cycle_id=${cycleId}`);
+        const r = await fetch(API_BASE + `/work-orders/candidates?project_id=${projectId}&cycle_id=${cycleId}`);
         const data = await r.json();
         if (!r.ok) {
             const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
@@ -154,7 +155,7 @@ async function loadHistory(projectId) {
     historyBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">加载中...</td></tr>';
     try {
         const qs = projectId ? `?project_id=${projectId}` : '';
-        const r = await fetch(API_BASE + `/api/work-orders/list${qs}`);
+        const r = await fetch(API_BASE + `/work-orders/list${qs}`);
         const data = await r.json();
         if (!r.ok) {
             const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
@@ -208,7 +209,7 @@ function openOrderDetail(orderId) {
     overlay.classList.add('visible');
     overlay.setAttribute('aria-hidden', 'false');
 
-    fetch(API_BASE + `/api/work-orders/${orderId}`)
+    fetch(API_BASE + `/work-orders/${orderId}`)
         .then(r => r.json())
         .then(data => {
             if (!data.id) {
@@ -301,7 +302,7 @@ async function dispatchWorkOrder(projectId, cycleId) {
     btnDispatch.disabled = true;
     btnDispatch.style.opacity = '0.7';
     try {
-        const r = await fetch(API_BASE + '/api/work-orders/create', {
+        const r = await fetch(API_BASE + '/work-orders/create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -350,7 +351,7 @@ async function init() {
     preselectedIds = parseSelectedIds(params.get('selectedIds'));
 
     try {
-        const r = await fetch(API_BASE + '/api/projects-and-cycles');
+        const r = await fetch(API_BASE + '/projects-and-cycles');
         projectsData = await r.json();
         if (!projectsData || projectsData.length === 0) {
             projectSelect.innerHTML = '<option value="">暂无项目</option>';

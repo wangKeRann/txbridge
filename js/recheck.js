@@ -20,12 +20,13 @@ const highRiskTableBody = document.getElementById('highRiskTableBody');
 const btnCreateWorkOrder = document.getElementById('btnCreateWorkOrder');
 const selectedCountText = document.getElementById('selectedCountText');
 
+/** 图片/上传资源 URL：同源，避免混合内容。path 如 /uploads/xxx.jpg 直接使用，请求当前站点。 */
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
     if (!u) return '';
     if (/^https?:\/\//i.test(u)) return u;
-    if (u.startsWith('/')) return API_BASE + u;
-    return API_BASE + '/' + u;
+    if (u.startsWith('/')) return u;
+    return '/' + u;
 }
 
 function escapeHtml(str) {
@@ -136,8 +137,8 @@ async function loadReviewLists(cycleId) {
     try {
 
         const [pendingRes, highRes] = await Promise.all([
-            fetch(API_BASE + '/api/reviews/list?cycle_id=' + cycleId + '&status=0'),
-            fetch(API_BASE + '/api/reviews/list?cycle_id=' + cycleId + '&status=1')
+            fetch(API_BASE + '/reviews/list?cycle_id=' + cycleId + '&status=0'),
+            fetch(API_BASE + '/reviews/list?cycle_id=' + cycleId + '&status=1')
         ]);
 
         const rawPending = await pendingRes.json();
@@ -255,7 +256,7 @@ function getCurrentItem() {
 }
 
 async function submitReviewStatus(ids, status) {
-    const r = await fetch(API_BASE + '/api/reviews/status', {
+    const r = await fetch(API_BASE + '/reviews/status', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids, status })
@@ -392,7 +393,7 @@ async function init() {
     const urlCycleId = params.get('cycle_id');
 
     try {
-        const r = await fetch(API_BASE + '/api/projects-and-cycles');
+        const r = await fetch(API_BASE + '/projects-and-cycles');
         projectsData = await r.json();
         if (!projectsData || projectsData.length === 0) {
             projectSelect.innerHTML = '<option value="">暂无项目，请先创建</option>';
