@@ -1,4 +1,4 @@
-/* 桥梁病害检测页 - 完整全功能集成版 (纯矩形检测) */
+/* 桥梁病害检测页 - 100M 带宽 WebSocket 实时版 */
 const API_BASE = window.API_BASE;
 let projectsData = [];
 let selectedFile = null;
@@ -7,7 +7,8 @@ let batchRunning = false;
 let allResultRows = [];      
 const pendingRemarkSave = new Map(); 
 
-let streamPollTimer = null;  
+// 🌟 核心变更：此变量现在存储 WebSocket 实例
+let streamWS = null;  
 
 // --- UI 元素获取 ---
 const projectSelect = document.getElementById('projectSelect');
@@ -26,12 +27,12 @@ const batchProgressBar = document.getElementById('batchProgressBar');
 const streamUrlInput = document.getElementById('streamUrlInput');
 
 // ==========================================
-// 1. HTTP 轮询视频流处理
+// 1. WebSocket 视频流处理 (核心升级)
 // ==========================================
 function closeCurrentStream() {
-    if (streamPollTimer) {
-        clearInterval(streamPollTimer);
-        streamPollTimer = null;
+    if (streamWS) {
+        streamWS.close(); // 关闭连接会触发 onclose 逻辑
+        streamWS = null;
     }
     startBtn.innerText = '开始矩形检测';
     startBtn.style.opacity = '1';
@@ -52,11 +53,19 @@ function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
     if (!u) return '';
-    if (/^https?:\/\//i.test(u) || u.startsWith('data:image')) {
-        return u;
+    // 🌟 Base64 不需要处理
+    if (u.startsWith('data:image')) return u;
+    
+    // 处理物理 URL 并增加随机时间戳防止 100M 带宽下命中浏览器缓存
+    const timestamp = new Date().getTime();
+    let finalUrl = u;
+    if (/^https?:\/\//i.test(u)) {
+        finalUrl = u;
+    } else {
+        let backendDomain = API_BASE.replace(/\/api\/?$/, '');
+        finalUrl = u.startsWith('/') ? (backendDomain + u) : (backendDomain + '/' + u);
     }
-    let backendDomain = API_BASE.replace(/\/api\/?$/, '');
-    return u.startsWith('/') ? (backendDomain + u) : (backendDomain + '/' + u);
+    return finalUrl.includes('?') ? `${finalUrl}&t=${timestamp}` : `${finalUrl}?t=${timestamp}`;
 }
 
 function escapeHtml(str) {
@@ -79,7 +88,7 @@ function updatePickButtonText() {
 }
 
 // ==========================================
-// 3. 表格渲染与数据处理 (移除了精细分析按钮)
+// 3. 表格渲染
 // ==========================================
 function renderResultTable(rows) {
     if (!rows || rows.length === 0) {
@@ -109,14 +118,14 @@ function renderResultTable(rows) {
 }
 
 // ==========================================
-// 4. 核心接口调用：单图检测与列表加载
+// 4. 核心接口调用
 // ==========================================
 async function detectOneFile(file, projectId, cycleId) {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('project_id', projectId);
     fd.append('cycle_id', cycleId);
-    fd.append('op', 2); // 强制传入 2 (矩形检测)
+    fd.append('op', 2); 
 
     const r = await fetch(`${API_BASE}/detect`, { method: 'POST', body: fd });
     const data = await r.json();
@@ -136,7 +145,7 @@ async function loadCycleResults(cycleId) {
 }
 
 // ==========================================
-// 5. 事件监听 (彻底修复批量检测逻辑)
+// 5. 事件监听 (WebSocket 架构升级)
 // ==========================================
 startBtn.addEventListener('click', async (e) => {
     const projectId = projectSelect.value;
@@ -145,44 +154,61 @@ startBtn.addEventListener('click', async (e) => {
 
     if (!projectId || !cycleId) return showToast('请先选择项目和周期', { type: 'warning' });
 
-    // 视频流逻辑
+    // 🌟 WebSocket 实时模式
     if (type === 'stream') {
-        if (streamPollTimer) return closeCurrentStream();
+        if (streamWS) return closeCurrentStream();
         
         startBtn.innerText = '🛑 停止视频流检测';
         scanLine.style.display = 'block';
         setControlsDisabled(true);
         startBtn.disabled = false;
 
-        const fetchLatestFrame = async () => {
-            try {
-                const r = await fetch(`${API_BASE}/stream/latest?project_id=${projectId}&cycle_id=${cycleId}`);
-                const data = await r.json();
-                
-                if (data.status === 'success') {
-                    if (data.raw_image) {
-                        originalPlaceholder.innerHTML = `<img src="${data.raw_image}" style="width:100%;height:100%;object-fit:contain;">`;
-                    }
-                    if (data.result_image) {
-                        const style = data.has_high_conf ? 'border: 3px solid #f38ba8;' : '';
-                        resultPlaceholder.innerHTML = `<img src="${data.result_image}" style="width:100%;height:100%;object-fit:contain;${style}">`;
-                    }
-                    if (data.has_high_conf) {
-                        loadCycleResults(cycleId);
-                    }
-                } else if (data.status === 'waiting') {
-                    originalPlaceholder.innerHTML = `<span style="opacity:0.5">${data.msg}</span>`;
-                    resultPlaceholder.innerHTML = `<span style="opacity:0.5">${data.msg}</span>`;
+        // 🌟 建立加密 WebSocket 连接 (WSS)
+        // 逻辑：将 https://txbridge.cn/api 转换为 wss://txbridge.cn/api
+        const wsProtocol = API_BASE.startsWith('https') ? 'wss' : 'ws';
+        const wsUrl = API_BASE.replace(/^https?/, wsProtocol) + `/ws/stream/detect?project_id=${projectId}&cycle_id=${cycleId}`;
+        
+        console.log("📡 正在连接 WSS:", wsUrl);
+        streamWS = new WebSocket(wsUrl);
+
+        streamWS.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            if (data.status === 'success') {
+                // 渲染实时原图
+                if (data.raw_image) {
+                    originalPlaceholder.innerHTML = `<img src="${data.raw_image}" style="width:100%;height:100%;object-fit:contain;">`;
                 }
-            } catch (err) { console.error("视频流轮询失败:", err); }
+                // 渲染 AI 检测图
+                if (data.result_image) {
+                    // 如果置信度 > 0.9，增加红色高亮边框和阴影
+                    const isHigh = data.has_high_conf; // 后端已根据 0.9 逻辑赋值
+                    const borderStyle = isHigh ? 'border: 4px solid #f38ba8; box-shadow: 0 0 20px rgba(243,139,168,0.6);' : '';
+                    resultPlaceholder.innerHTML = `<img src="${data.result_image}" style="width:100%;height:100%;object-fit:contain; ${borderStyle}">`;
+                    
+                    // 🌟 满足条件自动刷新下方表格
+                    if (isHigh) {
+                        loadCycleResults(cycleId);
+                        showToast(`发现高危病害！置信度: ${data.max_confidence.toFixed(2)}`, { type: 'warning' });
+                    }
+                }
+            }
         };
 
-        fetchLatestFrame();
-        streamPollTimer = setInterval(fetchLatestFrame, 5000);
+        streamWS.onclose = () => {
+            console.log("WSS 连接已断开");
+            closeCurrentStream();
+        };
+
+        streamWS.onerror = (err) => {
+            console.error("WSS 错误:", err);
+            showToast('实时流连接失败，请检查 WSS 配置', { type: 'error' });
+            closeCurrentStream();
+        };
+
         return;
     }
 
-    // 单图/文件夹逻辑
+    // 单图/文件夹逻辑保持不变...
     const isBatch = (type === 'folder' && batchFiles.length > 0);
     if (!selectedFile && !isBatch) return showToast('请选择上传内容', { type: 'warning' });
 
@@ -193,11 +219,10 @@ startBtn.addEventListener('click', async (e) => {
     try {
         if (!isBatch) {
             await detectOneFile(selectedFile, projectId, cycleId);
-            await loadCycleResults(cycleId); // 单图处理完刷新
+            await loadCycleResults(cycleId); 
             showToast('检测完成', { type: 'success' });
         } else {
             let successCount = 0;
-            // 批量检测：边测边刷新，单张失败不中断
             for (let i = 0; i < batchFiles.length; i++) {
                 batchProgressWrap.style.display = 'block';
                 batchProgressText.textContent = `${i + 1}/${batchFiles.length}`;
@@ -206,14 +231,13 @@ startBtn.addEventListener('click', async (e) => {
                 try {
                     await detectOneFile(batchFiles[i], projectId, cycleId);
                     successCount++;
-                    await loadCycleResults(cycleId); // 成功一张，刷新一次表格
+                    await loadCycleResults(cycleId); 
                 } catch (err) {
-                    console.error(`文件 ${batchFiles[i].name} 检测失败:`, err);
-                    showToast(`${batchFiles[i].name} 检测失败`, { type: 'error' });
+                    console.error(`失败:`, err);
                 }
-                await sleep(1000); // 间隔一秒，减轻服务器瞬间并发压力
+                await sleep(500); // 100M 带宽下缩短等待时间
             }
-            showToast(`批量处理结束，成功 ${successCount}/${batchFiles.length} 张`, { type: 'success' });
+            showToast(`批量结束，成功 ${successCount}/${batchFiles.length}`, { type: 'success' });
         }
     } catch (e) { 
         showToast(e.message, { type: 'error' }); 
@@ -225,7 +249,7 @@ startBtn.addEventListener('click', async (e) => {
     }
 });
 
-// 备注自动保存
+// 备注自动保存逻辑不变...
 resultTableBody.addEventListener('blur', (e) => {
     if (!e.target.classList.contains('remarks-input')) return;
     const id = e.target.dataset.resultId;
@@ -242,7 +266,7 @@ resultTableBody.addEventListener('blur', (e) => {
     }, 800));
 }, true);
 
-// 初始化与交互事件
+// 初始化项目逻辑不变...
 async function init() {
     try {
         const r = await fetch(`${API_BASE}/projects-and-cycles`);
@@ -269,11 +293,14 @@ fileInput.addEventListener('change', (e) => {
     if (selectedFile) {
         const objectUrl = URL.createObjectURL(selectedFile);
         originalPlaceholder.innerHTML = `<img src="${objectUrl}" style="max-width:100%;max-height:100%;object-fit:contain;">`;
-        resultPlaceholder.innerHTML = '<span style="opacity: 0.5;">等待点击开始检测...</span>';
+        resultPlaceholder.innerHTML = '<span style="opacity: 0.5;">等待检测...</span>';
     }
 });
 
-folderInput.addEventListener('change', (e) => { batchFiles = Array.from(e.target.files).filter(isJpegLike); showToast(`已加载 ${batchFiles.length} 张图片`); });
+folderInput.addEventListener('change', (e) => { 
+    batchFiles = Array.from(e.target.files).filter(isJpegLike); 
+    showToast(`已加载 ${batchFiles.length} 张图片`); 
+});
 
 resultTableBody.addEventListener('click', (e) => {
     if (e.target.tagName.toLowerCase() === 'input') return;
