@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像与视频检测（像素分割） - 智能桥梁监测</title>
+    <link rel="stylesheet" href="../css/detect.css">
+    <link rel="stylesheet" href="../css/toast.css">
+    <style>
+        .action-btn.disabled { opacity: 0.4; cursor: not-allowed; background: #444; }
+        .action-btn.active { background: linear-gradient(135deg, #f38ba8, #d20f39); color: white; }
+        
+        /* 新增：任务看板样式 */
+        .task-summary-card {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 1rem;
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+        .task-summary-card .number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #f38ba8;
+            margin: 0.5rem 0;
+            text-shadow: 0 0 10px rgba(243, 139, 168, 0.3);
+        }
+        .task-summary-card .desc {
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.6);
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="top-nav">
+        <a href="../index.html" class="back-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            返回导航中心
+        </a>
+        <div class="nav-title">桥梁病害像素分割工作台</div>
+    </nav>
+
+    <div class="app-container">
+        <aside class="sidebar glass-panel" id="detectSidebar">
+            <form id="detectSidebarForm" action="javascript:void(0);" method="get" style="display:contents;">
+            <div class="control-group">
+                <div class="group-title">项目与周期</div>
+                <select class="custom-select" id="projectSelect" style="margin-bottom:0.5rem;">
+                    <option value="">加载中...</option>
+                </select>
+                <select class="custom-select" id="cycleSelect" disabled style="margin-bottom:0;">
+                    <option value="">先选择项目</option>
+                </select>
+            </div>
+            
+            <div class="control-group" style="flex: 1;">
+                <div class="group-title">待处理任务面板</div>
+                
+                <div class="task-summary-card" id="taskSummaryCard">
+                    <div class="desc">待分割高危图片数量</div>
+                    <div class="number" id="pendingCount">-</div>
+                    <div class="desc" id="taskStatusText">请先选择项目与周期</div>
+                </div>
+
+                <div id="batchProgressWrap" style="margin-top:0.75rem; display:none;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; font-size:0.85rem; opacity:0.9;">
+                        <span id="batchProgressText">后台处理中...</span>
+                        <span id="batchProgressName" style="max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:0.8;">自动刷新</span>
+                    </div>
+                    <div style="height:8px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden; margin-top:0.5rem;">
+                        <div id="batchProgressBar" style="height:100%; width:100%; background:linear-gradient(135deg, rgba(243,139,168,0.95), rgba(210,15,57,0.9)); animation: pulse 2s infinite;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group" style="border:none;">
+                <div class="group-title">页面切换</div>
+                <div class="radio-group" style="flex-direction: column;">
+                    <a class="action-btn" href="./detect.html" style="text-decoration:none; text-align:center;">矩形检测页面</a>
+                    <a class="action-btn active" href="./detect_mask.html" style="text-decoration:none; text-align:center;">像素分割页面</a>
+                </div>
+            </div>
+
+            <button type="button" class="start-btn" id="startDetectBtn" disabled>一键批量分割</button>
+            </form>
+        </aside>
+
+        <main class="main-workspace">
+            <div class="image-display-area">
+                <div class="image-box glass-panel">
+                    <div class="box-title">病害局部原图 (Raw)</div>
+                    <div class="image-placeholder" id="originalPlaceholder">
+                        <span style="font-size: 3rem; opacity: 0.5;">🖼️</span>
+                    </div>
+                </div>
+                <div class="image-box glass-panel">
+                    <div class="box-title">像素级分割结果 (Segmentation)</div>
+                    <div class="image-placeholder" id="resultPlaceholder">
+                        等待选择历史记录...
+                    </div>
+                </div>
+            </div>
+
+            <div class="data-table-area glass-panel">
+                <div class="group-title" style="margin-bottom: 0;">
+                    <span>需要精细分析的重点病害列表</span>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th>文件名称</th>
+                                <th>缺陷统计</th>
+                                <th>初筛置信度</th>
+                                <th>分割状态</th> 
+                                <th>备注</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultTableBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: rgba(255,255,255,0.3); padding: 2rem;">
+                                    请先选择项目/周期以加载数据
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../js/config.js"></script>
+    <script src="../js/toast.js"></script>
+    <script src="../js/detect_mask.js"></script>
+</body>
+</html>

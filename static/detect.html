@@ -16,7 +16,7 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             返回导航中心
         </a>
-        <div class="nav-title">桥梁病害检测</div>
+        <div class="nav-title">桥梁病害矩形检测</div>
     </nav>
 
     <div class="app-container">
@@ -32,15 +32,23 @@
                     <option value="">先选择项目</option>
                 </select>
             </div>
-            <div class="control-group">
+            
+            <div class="control-group" style="flex: 1;">
                 <div class="group-title">文件导入模块</div>
-                <div class="radio-group">
+                <div class="radio-group" id="fileTypeGroup">
                     <label class="radio-label"><input type="radio" name="fileType" value="single" checked> 单张图片</label>
                     <label class="radio-label"><input type="radio" name="fileType" value="folder"> 文件夹</label>
+                    <label class="radio-label"><input type="radio" name="fileType" value="stream"> 视频流</label>
                 </div>
+                
+                <input type="text" id="streamUrlInput" class="custom-select" 
+                       placeholder="rtmp://47.110.239.162:1935/live/bridge" 
+                       style="display:none; margin-top:0.75rem;">
+
                 <input type="file" id="fileInput" accept="image/*" style="display:none;">
                 <input type="file" id="folderInput" accept="image/*" webkitdirectory multiple style="display:none;">
                 <button type="button" class="action-btn" id="btnPickInput">选择文件/文件夹</button>
+
                 <div id="batchProgressWrap" style="margin-top:0.75rem; display:none;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; font-size:0.85rem; opacity:0.9;">
                         <span id="batchProgressText">0/0</span>
@@ -49,24 +57,22 @@
                     <div style="height:8px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden; margin-top:0.5rem;">
                         <div id="batchProgressBar" style="height:100%; width:0%; background:linear-gradient(135deg, rgba(96,165,250,0.95), rgba(56,189,248,0.9));"></div>
                     </div>
-                    <div style="margin-top:0.5rem; font-size:0.8rem; opacity:0.65;">提示：批量模式每张间隔约 6 秒自动下一张</div>
                 </div>
             </div>
 
-            <div class="control-group" style="border:none; flex: 1;">
-                <div class="group-title">输出模式</div>
-                <div class="radio-group">
-                    <label class="radio-label"><input type="radio" name="outMode" value="box" checked> 矩形检测框 (Box)</label>
-                    <label class="radio-label"><input type="radio" name="outMode" value="mask"> 像素级分割 (Mask)</label>
+            <div class="control-group" style="border:none;">
+                <div class="group-title">页面切换</div>
+                <div class="radio-group" style="flex-direction: column;">
+                    <a class="action-btn active" href="./detect.html" style="text-decoration:none; text-align:center;">矩形检测页面</a>
+                    <a class="action-btn" href="./detect_mask.html" style="text-decoration:none; text-align:center;">像素分割页面</a>
                 </div>
             </div>
 
-            <button type="button" class="start-btn" id="startDetectBtn">开始智能检测</button>
+            <button type="button" class="start-btn" id="startDetectBtn">开始矩形检测</button>
             </form>
         </aside>
 
         <main class="main-workspace">
-            
             <div class="image-display-area">
                 <div class="image-box glass-panel">
                     <div class="box-title">原始画面 (Original)</div>
@@ -86,11 +92,6 @@
             <div class="data-table-area glass-panel">
                 <div class="group-title" style="margin-bottom: 0; display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
                     <span>检测结果明细</span>
-                    <div class="radio-group" id="resultKindFilters" style="margin:0; gap:0.75rem; flex-wrap:wrap;">
-                        <label class="radio-label"><input type="radio" name="resultKindFilter" value="both" checked> 检测+分割</label>
-                        <label class="radio-label"><input type="radio" name="resultKindFilter" value="detect"> 仅检测</label>
-                        <label class="radio-label"><input type="radio" name="resultKindFilter" value="segment"> 仅分割</label>
-                    </div>
                 </div>
                 <div class="table-wrapper">
                     <table>
@@ -98,28 +99,26 @@
                             <tr>
                                 <th>序号</th>
                                 <th>文件名称</th>
-                                <th>病害类别</th>
-                                <th>几何参数 (Px)</th>
-                                <th>病害等级</th>
+                                <th>缺陷统计</th>
+                                <th>最高置信度</th>
                                 <th>备注</th>
                             </tr>
                         </thead>
                         <tbody id="resultTableBody">
                             <tr>
-                                <td colspan="6" style="text-align: center; color: rgba(255,255,255,0.3); padding: 2rem;">
-                                    暂无检测数据，请先选择项目/周期并上传图片进行检测
+                                <td colspan="5" style="text-align: center; color: rgba(255,255,255,0.3); padding: 2rem;">
+                                    暂无检测数据，请先选择项目/周期并上传图片或开启视频流
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-
         </main>
     </div>
+
     <script src="../js/config.js"></script>
     <script src="../js/toast.js"></script>
     <script src="../js/detect.js"></script>
 </body>
-
 </html>
