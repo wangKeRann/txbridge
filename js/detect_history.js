@@ -29,26 +29,62 @@
     }
 
     function buildImgCell(item) {
-        const rawUrl = toAbsUrl(item.raw_url);
-        const resultUrl = toAbsUrl(item.result_url);
+        const rawUrl = toAbsUrl(getRawImagePath(item));
+        const resultUrl = toAbsUrl(getResultImagePath(item));
         const thumb = resultUrl || rawUrl;
         if (!thumb) return '<span style="opacity:0.6;">无图像</span>';
         return `<img src="${thumb}" alt="检测结果" style="width:80px;height:60px;object-fit:cover;border-radius:4px;">`;
     }
 
-    /** 图片/上传资源 URL：同源，避免混合内容。path 如 /uploads/xxx.jpg 直接使用。 */
+    function parseDefectCounts(raw) {
+        if (!raw) return null;
+        if (typeof raw === 'object') return raw;
+        if (typeof raw !== 'string') return null;
+        try {
+            return JSON.parse(raw.replace(/'/g, '"'));
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function getDefectTypeText(item) {
+        const direct = item?.defect_type ?? item?.defectType ?? item?.type ?? item?.name;
+        if (direct) return String(direct);
+
+        const counts = parseDefectCounts(item?.defect_counts ?? item?.defects);
+        if (counts && typeof counts === 'object') {
+            const labels = Object.entries(counts)
+                .map(([k, v]) => `${k}:${v}`)
+                .filter(Boolean);
+            if (labels.length) return labels.join(', ');
+        }
+        return '-';
+    }
+
+    function getRawImagePath(item) {
+        return item?.raw_path ?? item?.raw_url ?? '';
+    }
+
+    function getResultImagePath(item) {
+        return item?.result_path ?? item?.result_url ?? '';
+    }
+
+    /** 与 detect.js 保持一致：将相对路径补全为后端域名绝对地址。 */
     function toAbsUrl(maybeUrl) {
         const u = String(maybeUrl ?? '').trim();
         if (!u) return '';
+        if (u.startsWith('data:image')) return u;
         if (/^https?:\/\//i.test(u)) return u;
-        if (u.startsWith('/')) return u;
-        return '/' + u;
+
+        const backendDomain = String(API_BASE || '').replace(/\/api\/?$/, '');
+        if (!backendDomain) return u.startsWith('/') ? u : ('/' + u);
+        return u.startsWith('/') ? (backendDomain + u) : (backendDomain + '/' + u);
     }
 
     function renderPreview(item) {
         if (!item || !originalEl || !resultEl) return;
-        const rawUrl = toAbsUrl(item.raw_url);
-        const resultUrl = toAbsUrl(item.result_url);
+        const rawUrl = toAbsUrl(getRawImagePath(item));
+        const resultUrl = toAbsUrl(getResultImagePath(item));
 
         originalEl.innerHTML = rawUrl
             ? `<img src="${rawUrl}" alt="原始图像" style="max-width:100%;max-height:100%;object-fit:contain;">`
@@ -56,7 +92,7 @@
 
         const meta = `
             <div style="position:absolute;left:1rem;bottom:1rem;font-size:0.8rem;color:#e2e8f0;background:rgba(15,23,42,0.78);padding:0.35rem 0.75rem;border-radius:999px;">
-                <span style="color:#f38ba8;margin-right:0.5rem;">${item.defect_type || '-'}</span>
+                <span style="color:#f38ba8;margin-right:0.5rem;">${getDefectTypeText(item)}</span>
                 <span style="margin-right:0.5rem;">${item.geom_params || '-'}</span>
                 <span style="margin-right:0.5rem;">等级：${item.severity || '-'}</span>
                 <span style="opacity:0.85;">${mapReviewStatus(item.review_status)}</span>
@@ -70,11 +106,10 @@
 
     function renderRows(items) {
         if (!items || items.length === 0) {
-            tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:rgba(255,255,255,0.4);">暂无符合筛选条件的记录</td></tr>';
+            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.4);">暂无符合筛选条件的记录</td></tr>';
             return;
         }
         tableBody.innerHTML = items.map((item, idx) => {
-            const reviewText = mapReviewStatus(item.review_status);
             const workOrderBtn = item.work_order_id
                 ? `
                     <button type="button" class="wo-pill-btn" data-work-id="${item.work_order_id}">
@@ -85,17 +120,15 @@
                         <span>查看工单</span>
                     </button>`
                 : '<span style="opacity:0.5;">暂无</span>';
-            const remarks = item.remarks || '-';
-            const sev = getSeverityLevel(item.severity);
+            const conf = getConfidenceValue(item);
+            const sev = getSeverityLevel(getSeverityRaw(item));
             return `
                 <tr class="result-row" data-idx="${idx}">
                     <td>${idx + 1}</td>
                     <td>${buildImgCell(item)}</td>
-                    <td><span style="color:#f38ba8;">${item.defect_type || '-'}</span></td>
-                    <td>${item.geom_params || '-'}</td>
+                    <td><span style="color:#f38ba8;">${escapeHtml(getDefectTypeText(item))}</span></td>
+                    <td>${conf}</td>
                     <td><span class="severity-badge ${sev.cls}">${escapeHtml(sev.label)}</span></td>
-                    <td>${reviewText}</td>
-                    <td>${remarks}</td>
                     <td>${workOrderBtn}</td>
                 </tr>
             `;
@@ -118,6 +151,17 @@
         if (s.includes('中') || /medium/i.test(s) || s === '2') return { label: s, cls: 'sev-med' };
         if (s.includes('轻') || /low/i.test(s) || s === '1') return { label: s, cls: 'sev-low' };
         return { label: s, cls: 'sev-default' };
+    }
+
+    function getSeverityRaw(item) {
+        return item?.severity ?? item?.danger_level ?? item?.risk_level ?? item?.level ?? '';
+    }
+
+    function getConfidenceValue(item) {
+        const raw = item?.confidence ?? item?.max_confidence ?? item?.score ?? item?.probability;
+        const n = Number(raw);
+        if (Number.isFinite(n)) return n.toFixed(2);
+        return raw ? String(raw) : '-';
     }
 
     function formatDateTimeToHour(val) {
@@ -162,18 +206,18 @@
                     woDefectList.innerHTML = '<div style="color:rgba(148,163,184,0.9);padding-top:0.25rem;">暂无关联病害记录</div>';
                 } else {
                     woDefectList.innerHTML = defects.map((d, idx) => {
-                        const sev = getSeverityLevel(d.severity);
+                        const sev = getSeverityLevel(getSeverityRaw(d));
+                        const conf = getConfidenceValue(d);
                         return `
                             <div class="wo-dialog-defect-item">
                                 <div>
-                                    <strong>#${idx + 1} ${escapeHtml(d.defect_type || '-')}</strong><br>
-                                    <span>${escapeHtml(d.geom_params || '-')}</span>
+                                    <strong>#${idx + 1} ${escapeHtml(getDefectTypeText(d))}</strong><br>
+                                    <span>置信度：${escapeHtml(conf)}</span>
                                 </div>
                                 <div>
                                     <span style="display:inline-block;margin-bottom:0.15rem;">
                                         <span class="severity-badge ${sev.cls}">${escapeHtml(sev.label)}</span>
-                                    </span><br>
-                                    <span>${escapeHtml(d.remarks || '无备注')}</span>
+                                    </span>
                                 </div>
                             </div>
                         `;
@@ -211,7 +255,7 @@
             if (reviewFilter === 'reviewed' && !isReviewed(item)) return false;
 
             if (sevFilter !== 'all') {
-                const sev = getSeverityLevel(item.severity);
+                const sev = getSeverityLevel(getSeverityRaw(item));
                 if (sevFilter === 'high' && sev.cls !== 'sev-high') return false;
                 if (sevFilter === 'med' && sev.cls !== 'sev-med') return false;
                 if (sevFilter === 'low' && sev.cls !== 'sev-low') return false;
@@ -258,7 +302,7 @@
         if (!cycleId) {
             if (subtitleEl) subtitleEl.textContent = '缺少 cycle_id 参数，无法加载记录';
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#f38ba8;">缺少 cycle_id 参数</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#f38ba8;">缺少 cycle_id 参数</td></tr>';
             }
             return;
         }
@@ -283,7 +327,7 @@
             console.error(e);
             if (subtitleEl) subtitleEl.textContent = e.message || '加载失败';
             if (tableBody) {
-                tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#f38ba8;">加载历史检测记录失败</td></tr>';
+                tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#f38ba8;">加载历史检测记录失败</td></tr>';
             }
             if (window.showToast) {
                 showToast(e.message || '加载历史检测记录失败', { type: 'error' });

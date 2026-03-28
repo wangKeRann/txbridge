@@ -19,13 +19,53 @@ let preselectedIds = [];
 let deadlinePicker = null;
 let historyOrders = [];
 
-/** 图片/上传资源 URL：同源，避免混合内容。path 如 /uploads/xxx.jpg 直接使用，请求当前站点。 */
+/** 图片/上传资源 URL：与 detect/detect_history 对齐，统一走后端域名，避免在本地静态预览时 404。 */
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
     if (!u) return '';
+    if (u.startsWith('data:image')) return u;
     if (/^https?:\/\//i.test(u)) return u;
-    if (u.startsWith('/')) return u;
-    return '/' + u;
+
+    // 从 API_BASE 推导后端根域名，例如 https://txbridge.cn/api -> https://txbridge.cn
+    const backendDomain = String(API_BASE || '').replace(/\/api\/?$/, '');
+    if (!backendDomain) {
+        // 没有配置 API_BASE 时，退回原来的相对路径逻辑
+        return u.startsWith('/') ? u : ('/' + u);
+    }
+    return u.startsWith('/') ? (backendDomain + u) : (backendDomain + '/' + u);
+}
+
+function normalizeApiUploadPath(maybeUrl, defaultSubdir) {
+    const u = String(maybeUrl ?? '').trim();
+    if (!u) return '';
+    if (u.startsWith('data:image')) return u;
+    if (/^https?:\/\//i.test(u)) return u;
+
+    // 已是标准后端挂载路径
+    if (u.startsWith('/api/uploads/')) return u;
+
+    // 兼容老数据：/uploads/xxx.jpg -> /api/uploads/xxx.jpg
+    if (u.startsWith('/uploads/')) return '/api' + u;
+    if (u.startsWith('uploads/')) return '/api/' + u;
+
+    // 可能是 results_detect/xxx.jpg 这种相对带目录的形式
+    if (u.includes('/')) return `/api/uploads/${u.replace(/^\/+/, '')}`;
+
+    // 纯文件名：根据语义补齐目录
+    if (defaultSubdir) return `/api/uploads/${defaultSubdir}/${u}`;
+    return u;
+}
+
+function getRawImageUrl(item) {
+    return normalizeApiUploadPath(item?.raw_url ?? item?.raw_path ?? '', 'archive_raw');
+}
+
+function getResultImageUrl(item) {
+    return normalizeApiUploadPath(item?.result_url ?? item?.result_path ?? '', 'results_detect');
+}
+
+function getRepairPicUrl(item) {
+    return normalizeApiUploadPath(item?.repair_pic_url ?? item?.repair_pic_path ?? '', 'repairs');
 }
 
 function escapeHtml(str) {
@@ -35,6 +75,42 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function parseDefectCounts(raw) {
+    if (!raw) return null;
+    if (typeof raw === 'object') return raw;
+    if (typeof raw !== 'string') return null;
+    try {
+        return JSON.parse(raw.replace(/'/g, '"'));
+    } catch (_) {
+        return null;
+    }
+}
+
+function getDefectTypeText(item) {
+    const direct = item?.defect_type ?? item?.defectType ?? item?.type ?? item?.name;
+    if (direct !== undefined && direct !== null && String(direct).trim() !== '') return String(direct);
+
+    const countsRaw = item?.defect_counts ?? item?.defects_counts ?? item?.defectCount ?? item?.defect_count ?? item?.defectCounts;
+    if (countsRaw !== undefined && countsRaw !== null && String(countsRaw).trim() !== '') {
+        const counts = parseDefectCounts(countsRaw);
+        if (counts && typeof counts === 'object' && !Array.isArray(counts)) {
+            const labels = Object.entries(counts)
+                .map(([k, v]) => `${k}:${v}`)
+                .filter(Boolean);
+            if (labels.length) return labels.join(', ');
+        }
+        if (typeof countsRaw === 'string') return countsRaw;
+    }
+    return '-';
+}
+
+function getConfidenceText(item) {
+    const raw = item?.confidence ?? item?.max_confidence ?? item?.confidence_value ?? item?.score ?? item?.probability;
+    if (raw === undefined || raw === null || String(raw).trim() === '') return '-';
+    const n = Number(raw);
+    return Number.isFinite(n) ? n.toFixed(2) : String(raw);
 }
 
 function parseSelectedIds(raw) {
@@ -117,15 +193,17 @@ function renderCandidates() {
 
     const set = new Set(preselectedIds.map(x => String(x)));
     candidateBody.innerHTML = candidates.map((item, idx) => {
-        const img = toAbsUrl(item.result_url || item.raw_url);
+        const img = toAbsUrl(getResultImageUrl(item) || getRawImageUrl(item));
         const checked = set.has(String(item.id)) ? 'checked' : '';
+        const defectType = getDefectTypeText(item);
+        const confText = getConfidenceText(item);
         return `
             <tr>
                 <td><input type="checkbox" class="cand-check" data-id="${item.id}" ${checked}></td>
                 <td>${idx + 1}</td>
                 <td>${img ? `<img src="${img}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;">` : '<span style="opacity:0.6;">无图</span>'}</td>
-                <td><span style="color:#f38ba8;">${escapeHtml(item.defect_type || '-')}</span></td>
-                <td>${escapeHtml(item.geom_params || '-')}</td>
+                <td><span style="color:#f38ba8;">${escapeHtml(defectType)}</span></td>
+                <td>${escapeHtml(confText)}</td>
                 <td>${escapeHtml(item.severity || '-')}</td>
             </tr>
         `;
@@ -238,8 +316,9 @@ function openOrderDetail(orderId) {
                 const repaired = Number(d.repair_status) === 1;
                 const statusClass = repaired ? 'repaired' : 'pending';
                 const statusText = repaired ? '已修复' : '待修复';
-                const rawUrl = toAbsUrl(d.raw_url);
-                const repairPicUrl = toAbsUrl(d.repair_pic_url);
+                const defectType = getDefectTypeText(d);
+                const rawUrl = toAbsUrl(getRawImageUrl(d));
+                const repairPicUrl = toAbsUrl(getRepairPicUrl(d));
                 const beforeImg = rawUrl ? `<img src="${rawUrl}" alt="处理前">` : '<span class="wo-defect-pic-placeholder">无图</span>';
                 const afterImg = repairPicUrl ? `<img src="${repairPicUrl}" alt="处理后">` : '<span class="wo-defect-pic-placeholder">未上传修复图</span>';
                 const picsHtml = `
@@ -250,7 +329,7 @@ function openOrderDetail(orderId) {
                 const repairedAt = d.repaired_at ? escapeHtml(d.repaired_at) : '—';
                 return `
                     <div class="wo-dialog-defect-item">
-                        <strong>${escapeHtml(d.defect_type || '-')}</strong>
+                        <strong>${escapeHtml(defectType)}</strong>
                         <span class="wo-dialog-status-chip ${statusClass}">${statusText}</span>
                         <span style="grid-column:1/-1;color:rgba(148,163,184,0.9);">${escapeHtml(d.severity || '-')}</span>
                         <div class="wo-defect-report-pics" style="grid-column:1/-1;">${picsHtml}</div>

@@ -24,9 +24,41 @@ const selectedCountText = document.getElementById('selectedCountText');
 function toAbsUrl(maybeUrl) {
     const u = String(maybeUrl ?? '').trim();
     if (!u) return '';
+    if (u.startsWith('data:image')) return u;
     if (/^https?:\/\//i.test(u)) return u;
-    if (u.startsWith('/')) return u;
-    return '/' + u;
+
+    const backendDomain = String(API_BASE || '').replace(/\/api\/?$/, '');
+    if (!backendDomain) return u.startsWith('/') ? u : ('/' + u);
+    return u.startsWith('/') ? (backendDomain + u) : (backendDomain + '/' + u);
+}
+
+function normalizeApiUploadPath(maybeUrl, defaultSubdir) {
+    const u = String(maybeUrl ?? '').trim();
+    if (!u) return '';
+    if (u.startsWith('data:image')) return u;
+    if (/^https?:\/\//i.test(u)) return u;
+
+    // 已是标准 API uploads 路径
+    if (u.startsWith('/api/uploads/')) return u;
+
+    // 兼容老数据可能返回 /uploads/xxx 的情况
+    if (u.startsWith('/uploads/')) return '/api' + u;
+    if (u.startsWith('uploads/')) return '/api/' + u;
+
+    // 返回类似：results_detect/xxx.jpg 或 archive_raw/xxx.jpg（不以 / 开头）
+    if (u.includes('/')) return `/api/uploads/${u.replace(/^\/+/, '')}`;
+
+    // 返回纯文件名：xxx.jpg
+    if (defaultSubdir) return `/api/uploads/${defaultSubdir}/${u}`;
+    return u;
+}
+
+function getRawImagePath(item) {
+    return normalizeApiUploadPath(item?.raw_path ?? item?.raw_url ?? '', 'archive_raw');
+}
+
+function getResultImagePath(item) {
+    return normalizeApiUploadPath(item?.result_path ?? item?.result_url ?? '', 'results_detect');
 }
 
 function escapeHtml(str) {
@@ -36,6 +68,47 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function parseDefectCounts(raw) {
+    if (!raw) return null;
+    if (typeof raw === 'object') return raw;
+    if (typeof raw !== 'string') return null;
+    try {
+        return JSON.parse(raw.replace(/'/g, '"'));
+    } catch (_) {
+        return null;
+    }
+}
+
+function getDefectTypeText(item) {
+    const direct = item?.defect_type ?? item?.defectType ?? item?.type ?? item?.name;
+    if (direct !== undefined && direct !== null && String(direct).trim() !== '') return String(direct);
+
+    // 1) 缺陷列表（1条记录可能返回 defects: [{defect_type,...}, ...]）
+    const defectsArr = item?.defects ?? item?.defect_list ?? item?.defectList;
+    if (Array.isArray(defectsArr) && defectsArr.length > 0) {
+        const labels = defectsArr
+            .map(d => d?.defect_type ?? d?.defectType ?? d?.type ?? d?.name)
+            .filter(v => v !== undefined && v !== null && String(v).trim() !== '');
+        if (labels.length) return Array.from(new Set(labels)).join(', ');
+    }
+
+    // 2) 缺陷统计（聚合字段）
+    const countsRaw = item?.defect_counts ?? item?.defects_counts ?? item?.defectCount ?? item?.defect_count ?? item?.defectCounts;
+    if (countsRaw !== undefined && countsRaw !== null && String(countsRaw).trim() !== '') {
+        const counts = parseDefectCounts(countsRaw);
+        if (counts && typeof counts === 'object' && !Array.isArray(counts)) {
+            const labels = Object.entries(counts)
+                .map(([k, v]) => `${k}:${v}`)
+                .filter(Boolean);
+            if (labels.length) return labels.join(', ');
+        }
+        // 解析不出来也不要空：直接把后端返回的原始字符串展示出来便于排查
+        if (typeof countsRaw === 'string') return countsRaw;
+    }
+
+    return '-';
 }
 
 function isHighRisk(item) {
@@ -79,8 +152,8 @@ function renderCurrent() {
     const item = pendingItems[currentIndex];
     const total = pendingItems.length;
 
-    const rawUrl = toAbsUrl(item.raw_url);
-    const resultUrl = toAbsUrl(item.result_url);
+    const rawUrl = toAbsUrl(getRawImagePath(item));
+    const resultUrl = toAbsUrl(getResultImagePath(item));
 
     beforePlaceholder.innerHTML = rawUrl
         ? `<img src="${rawUrl}" alt="检测前原始画面">`
@@ -108,9 +181,9 @@ function renderThumbnails() {
     }
     thumbList.innerHTML = '';
     pendingItems.forEach((item, idx) => {
-        const relUrl = item.result_url || item.raw_url;
+        const relUrl = getResultImagePath(item) || getRawImagePath(item);
         const imgUrl = toAbsUrl(relUrl);
-        const name = item.defect_type ? String(item.defect_type) : `记录 ${idx + 1}`;
+        const name = getDefectTypeText(item);
         const div = document.createElement('div');
         div.className = 'thumb-item' + (idx === currentIndex ? ' active' : '');
         div.innerHTML = `
@@ -285,9 +358,13 @@ function renderHighRiskTable() {
     }
     highRiskTableBody.innerHTML = visible.map((item, idx) => {
         const canSelect = true;
-        const relUrl = item.result_url || item.raw_url;
+        const relUrl = getResultImagePath(item) || getRawImagePath(item);
         const imgUrl = toAbsUrl(relUrl);
         const sev = escapeHtml(item.severity || '-');
+        const rawConf = item?.confidence ?? item?.max_confidence ?? item?.confidence_value ?? item?.score;
+        const confText = (rawConf === undefined || rawConf === null || String(rawConf).trim() === '')
+            ? '-'
+            : (Number.isFinite(Number(rawConf)) ? Number(rawConf).toFixed(2) : String(rawConf));
         const wo = '未派单';
         return `
             <tr>
@@ -296,8 +373,8 @@ function renderHighRiskTable() {
                 </td>
                 <td>${idx + 1}</td>
                 <td>${imgUrl ? `<img src="${imgUrl}" alt="">` : '<span style="opacity:0.6;">无图</span>'}</td>
-                <td><span style="color:#f38ba8;">${escapeHtml(item.defect_type || '-')}</span></td>
-                <td>${escapeHtml(item.geom_params || '-')}</td>
+                <td><span style="color:#f38ba8;">${escapeHtml(getDefectTypeText(item))}</span></td>
+                <td>${escapeHtml(confText)}</td>
                 <td>${sev}</td>
                 <td>${wo}</td>
             </tr>
