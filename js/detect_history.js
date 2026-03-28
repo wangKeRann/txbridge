@@ -124,7 +124,7 @@
             const sev = getSeverityLevel(getSeverityRaw(item));
             return `
                 <tr class="result-row" data-idx="${idx}">
-                    <td>${idx + 1}</td>
+                    <td class="col-pick"><span class="row-pick" aria-hidden="true"></span>${idx + 1}</td>
                     <td>${buildImgCell(item)}</td>
                     <td><span style="color:#f38ba8;">${escapeHtml(getDefectTypeText(item))}</span></td>
                     <td>${conf}</td>

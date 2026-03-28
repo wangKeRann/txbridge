@@ -67,13 +67,13 @@ function renderResultTable(rows) {
         
         // 【核心修正】op=1 才是直接生成的分割图
         const isDone = r.is_secondary_processed === 1 || r.op === 1;
-        const statusHtml = isDone 
-            ? `<span style="color: #a6e3a1; font-weight:bold;">✅ 已分割</span>` 
-            : `<span style="color: #fab387; font-weight:bold;">⏳ 待分割</span>`;
+        const statusHtml = isDone
+            ? `<span style="color:#a6e3a1;">已分割</span>`
+            : `<span style="color:#fab387;">待分割</span>`;
 
         return `
-            <tr data-idx="${i}" class="result-row" style="cursor: pointer; ${isDone ? 'opacity: 0.8;' : ''}">
-                <td>${String(i + 1).padStart(2, '0')}</td>
+            <tr data-idx="${i}" class="result-row${isDone ? ' result-row--done' : ''}">
+                <td class="col-pick"><span class="row-pick" aria-hidden="true"></span>${String(i + 1).padStart(2, '0')}</td>
                 <td>${r.filename}</td>
                 <td style="color:#f38ba8;">${defectStr}</td>
                 <td>${(r.max_confidence || 0).toFixed(2)}</td>
@@ -171,8 +171,8 @@ resultTableBody.addEventListener('click', (e) => {
     const record = allResultRows[idx];
 
     if (record) {
-        document.querySelectorAll('.result-row').forEach(r => r.style.background = '');
-        row.style.background = 'rgba(255, 255, 255, 0.05)';
+        resultTableBody.querySelectorAll('.result-row').forEach(r => r.classList.remove('active'));
+        row.classList.add('active');
 
         // 左侧原图
         if (record.raw_path) {

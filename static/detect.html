@@ -32,6 +32,14 @@
                     <option value="">先选择项目</option>
                 </select>
             </div>
+
+            <div class="control-group mode-switch">
+                <div class="group-title">模式</div>
+                <nav class="page-switch" aria-label="检测模式">
+                    <a href="./detect.html" aria-current="page">矩形检测</a>
+                    <a href="./detect_mask.html">像素分割</a>
+                </nav>
+            </div>
             
             <div class="control-group" style="flex: 1;">
                 <div class="group-title">文件导入模块</div>
@@ -57,14 +65,6 @@
                     <div style="height:8px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden; margin-top:0.5rem;">
                         <div id="batchProgressBar" style="height:100%; width:0%; background:linear-gradient(135deg, rgba(96,165,250,0.95), rgba(56,189,248,0.9));"></div>
                     </div>
-                </div>
-            </div>
-
-            <div class="control-group" style="border:none;">
-                <div class="group-title">页面切换</div>
-                <div class="radio-group" style="flex-direction: column;">
-                    <a class="action-btn active" href="./detect.html" style="text-decoration:none; text-align:center;">矩形检测页面</a>
-                    <a class="action-btn" href="./detect_mask.html" style="text-decoration:none; text-align:center;">像素分割页面</a>
                 </div>
             </div>
 

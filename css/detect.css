@@ -151,6 +151,18 @@
             border-bottom: 1px solid rgba(255,255,255,0.05);
         }
         .control-group:last-child { border-bottom: none; margin-bottom: 0; }
+
+        /* 顶部的模式切换：上移一点、少占纵向空间 */
+        .control-group.mode-switch {
+            border: none;
+            margin-top: -0.65rem;
+            padding-top: 0;
+            margin-bottom: 1.35rem;
+            padding-bottom: 1rem;
+        }
+        .control-group.mode-switch .group-title {
+            margin-bottom: 0.45rem;
+        }
         
         .group-title {
             font-size: 0.9rem;
@@ -220,6 +232,67 @@
             gap: 6px;
             cursor: pointer;
             font-size: 0.9rem;
+        }
+
+        /* 侧栏：检测模式切换（单选圆点 + 短文案） */
+        .page-switch {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+        .page-switch a {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.3rem 0.35rem;
+            margin: 0 -0.35rem;
+            color: rgba(226, 232, 240, 0.88);
+            text-decoration: none;
+            font-size: 0.84rem;
+            border-radius: 6px;
+            transition: color 0.12s ease, background 0.12s ease;
+        }
+        .page-switch a:hover {
+            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .page-switch a::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            border: 2px solid rgba(148, 163, 184, 0.48);
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+        .page-switch a[aria-current="page"]::before {
+            border-color: var(--primary-color);
+            background: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22);
+        }
+
+        th.col-pick,
+        td.col-pick {
+            width: 1%;
+            white-space: nowrap;
+        }
+        .row-pick {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            border: 2px solid rgba(148, 163, 184, 0.42);
+            margin-right: 0.4rem;
+            vertical-align: middle;
+            box-sizing: border-box;
+        }
+        tr.result-row.active .row-pick {
+            border-color: var(--primary-color);
+            background: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
+        }
+        tr.result-row--done {
+            opacity: 0.88;
         }
 
         /* 核心按钮：开始检测 */
@@ -378,13 +451,9 @@
             font-size: 0.9rem;
             border-bottom: 1px solid rgba(255,255,255,0.05);
         }
-        tr.result-row { cursor: pointer; transition: transform 0.12s ease, background 0.12s ease; }
-        tr.result-row:hover td { background: rgba(96,165,250,0.10); }
-        tr.result-row:active { transform: scale(0.997); }
-        tr.result-row.active td {
-            background: rgba(56,189,248,0.16);
-            border-bottom-color: rgba(56,189,248,0.22);
-        }
+        tr.result-row { cursor: pointer; transition: background 0.12s ease; }
+        tr.result-row:hover td { background: rgba(96,165,250,0.06); }
+        tr.result-row.active td { background: transparent; }
 
         /* 病害等级徽标 */
         .severity-badge {
