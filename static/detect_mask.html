@@ -38,7 +38,7 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             返回导航中心
         </a>
-        <div class="nav-title">桥梁病害像素分割工作台</div>
+        <div class="nav-title">桥梁病害精准定位</div>
     </nav>
 
     <div class="app-container">
@@ -57,8 +57,8 @@
             <div class="control-group mode-switch">
                 <div class="group-title">模式</div>
                 <nav class="page-switch" aria-label="检测模式">
-                    <a href="./detect.html">矩形检测</a>
-                    <a href="./detect_mask.html" aria-current="page">像素分割</a>
+                    <a href="./detect.html">快速识别</a>
+                    <a href="./detect_mask.html" aria-current="page">精准定位</a>
                 </nav>
             </div>
             
@@ -66,7 +66,7 @@
                 <div class="group-title">待处理任务面板</div>
                 
                 <div class="task-summary-card" id="taskSummaryCard">
-                    <div class="desc">待分割高危图片数量</div>
+                    <div class="desc">待分割图片数量</div>
                     <div class="number" id="pendingCount">-</div>
                     <div class="desc" id="taskStatusText">请先选择项目与周期</div>
                 </div>
@@ -89,13 +89,13 @@
         <main class="main-workspace">
             <div class="image-display-area">
                 <div class="image-box glass-panel">
-                    <div class="box-title">病害局部原图 (Raw)</div>
+                    <div class="box-title">病害局部原图</div>
                     <div class="image-placeholder" id="originalPlaceholder">
                         <span style="font-size: 3rem; opacity: 0.5;">🖼️</span>
                     </div>
                 </div>
                 <div class="image-box glass-panel">
-                    <div class="box-title">像素级分割结果 (Segmentation)</div>
+                    <div class="box-title">像素级分割结果</div>
                     <div class="image-placeholder" id="resultPlaceholder">
                         等待选择历史记录...
                     </div>
@@ -105,6 +105,9 @@
             <div class="data-table-area glass-panel">
                 <div class="group-title" style="margin-bottom: 0;">
                     <span>需要精细分析的重点病害列表</span>
+                </div>
+                <div style="font-size: 0.85rem; opacity: 0.7; margin-top: 0.25rem; margin-bottom: 0.75rem;">
+                    注：最高置信度 > 0.9 则认为该图像为含病害图像
                 </div>
                 <div class="table-wrapper">
                     <table>

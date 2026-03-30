@@ -439,7 +439,8 @@
         th {
             position: sticky;
             top: 0;
-            background: rgba(15,23,42,0.95);
+            z-index: 5;
+            background: rgba(15,23,42,1);
             color: var(--secondary-color);
             padding: 1rem;
             font-size: 0.9rem;

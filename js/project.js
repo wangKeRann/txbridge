@@ -39,6 +39,14 @@ function computeBridgeTags(project) {
 
 function openModal(id) {
     document.getElementById(id).classList.add('active');
+
+    // 新建桥梁档案：默认填写“工程局”
+    if (id === 'projectModal') {
+        const unitEl = document.getElementById('p_unit');
+        if (unitEl && unitEl.value.trim() === '') {
+            unitEl.value = '工程局';
+        }
+    }
 }
 
 function closeModal(id) {
@@ -192,7 +200,7 @@ async function submitProject() {
         closeModal('projectModal');
         document.getElementById('p_name').value = '';
         document.getElementById('p_addr').value = '';
-        document.getElementById('p_unit').value = '';
+        document.getElementById('p_unit').value = '工程局';
         document.getElementById('p_remark').value = '';
         if (tagsInput) tagsInput.value = '';
         await loadProjects();

@@ -6,6 +6,7 @@ let allResultRows = [];      // 所有的重点病害记录
 let pendingTaskCount = 0;    // 待处理的数量
 let isProcessing = false;    // 是否正在后台处理
 let pollTimer = null;        // 轮询定时器
+let lastAutoPreviewRowIdx = -1;
 
 const projectSelect = document.getElementById('projectSelect');
 const cycleSelect = document.getElementById('cycleSelect');
@@ -16,6 +17,8 @@ const resultTableBody = document.getElementById('resultTableBody');
 const pendingCountEl = document.getElementById('pendingCount');
 const taskStatusTextEl = document.getElementById('taskStatusText');
 const batchProgressWrap = document.getElementById('batchProgressWrap');
+const batchProgressText = document.getElementById('batchProgressText');
+const batchProgressName = document.getElementById('batchProgressName');
 
 // 工具函数
 function toAbsUrl(maybeUrl) {
@@ -28,6 +31,14 @@ function toAbsUrl(maybeUrl) {
 
 function escapeHtml(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function formatCycleLabel(cycle) {
+    const s = cycle?.start_date;
+    const e = cycle?.end_date;
+    if (!s) return '-';
+    if (!e || e === s) return String(s);
+    return `${String(s)} ~ ${String(e)}`;
 }
 
 function parseSegmentPaths(raw) {
@@ -49,6 +60,74 @@ function parseSegmentPaths(raw) {
         }
     }
     return [];
+}
+
+/** 与表格「待分割」一致：高危、尚未二次分割、且非 op=1 直出结果 */
+function isAwaitingSegmentation(r) {
+    if (Number(r.has_high_conf) !== 1) return false;
+    if (r.op === 1 || r.op === '1') return false;
+    return Number(r.is_secondary_processed) !== 1;
+}
+
+function getFinalResultPath(record) {
+    if (Number(record.is_secondary_processed) === 1 && record.segment_paths) {
+        const segPaths = parseSegmentPaths(record.segment_paths);
+        if (segPaths.length > 0) return segPaths[0];
+    }
+    if (record.op === 1 || record.op === '1') return record.result_path;
+    return null;
+}
+
+/**
+ * @param scrollMode {string} always — 每次滚动；if-changed — 仅行变化时滚动（轮询用）
+ */
+function showRecordPreview(record, rowIdx, scrollMode = 'always') {
+    if (!record) return;
+
+    if (Number.isFinite(rowIdx) && rowIdx >= 0) {
+        resultTableBody.querySelectorAll('.result-row').forEach(r => r.classList.remove('active'));
+        const tr = resultTableBody.querySelector(`tr.result-row[data-idx="${rowIdx}"]`);
+        if (tr) {
+            tr.classList.add('active');
+            if (scrollMode === 'if-changed') {
+                if (rowIdx !== lastAutoPreviewRowIdx) {
+                    lastAutoPreviewRowIdx = rowIdx;
+                    tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+            } else {
+                lastAutoPreviewRowIdx = rowIdx;
+                tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+    }
+
+    if (record.raw_path) {
+        originalPlaceholder.innerHTML =
+            `<img src="${toAbsUrl(record.raw_path)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;">`;
+    } else {
+        originalPlaceholder.innerHTML = '<span style="opacity:0.6;">无原图路径</span>';
+    }
+
+    const finalPath = getFinalResultPath(record);
+    if (finalPath) {
+        resultPlaceholder.innerHTML =
+            `<img src="${toAbsUrl(finalPath)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain;">`;
+    } else {
+        const busyHint = isProcessing
+            ? '<div style="margin-top:0.5rem;font-size:0.85rem;color:rgba(251,191,36,0.9);">后台分割中，完成后将自动显示</div>'
+            : '<div style="margin-top:0.5rem;font-size:0.8rem;opacity:0.75;">可使用一键批量分割</div>';
+        resultPlaceholder.innerHTML = `
+            <div style="text-align:center;opacity:0.88;">
+                <div style="font-size:1.65rem;margin-bottom:0.35rem;">⏳</div>
+                <div>尚未生成分割图</div>
+                ${busyHint}
+            </div>`;
+    }
+
+    if (isProcessing && batchProgressName && record.filename) {
+        batchProgressName.textContent = record.filename;
+        batchProgressName.title = record.filename;
+    }
 }
 
 // 渲染表格 (只展示高危或者已经被分割过的重点数据)
@@ -103,7 +182,7 @@ async function loadCycleResults(cycleId) {
         // 更新左侧看板 UI
         pendingCountEl.innerText = pendingTaskCount;
         if (pendingTaskCount > 0) {
-            taskStatusTextEl.innerText = "建议立即下发精细分割任务";
+            taskStatusTextEl.innerText = "建议立即进行精细化分割";
             taskStatusTextEl.style.color = "#f38ba8";
             startBtn.disabled = isProcessing; 
             startBtn.innerText = isProcessing ? "后台处理中..." : "一键批量分割";
@@ -118,11 +197,31 @@ async function loadCycleResults(cycleId) {
                 isProcessing = false;
                 if (pollTimer) clearInterval(pollTimer);
                 batchProgressWrap.style.display = 'none';
+                lastAutoPreviewRowIdx = -1;
+                if (batchProgressText) batchProgressText.textContent = '后台处理中...';
+                if (batchProgressName) {
+                    batchProgressName.textContent = '自动刷新';
+                    batchProgressName.removeAttribute('title');
+                }
                 showToast('所有高危病害均已精细分割完成！', { type: 'success' });
             }
         }
 
         renderResultTable(allResultRows);
+
+        if (isProcessing && batchProgressText) {
+            batchProgressText.textContent = pendingTaskCount > 0
+                ? `处理中 · 剩余 ${pendingTaskCount} 张`
+                : '处理中…';
+        }
+
+        // 批量分割进行中：自动展示当前队列首张待分割原图，无需手动点选
+        if (isProcessing) {
+            const pIdx = allResultRows.findIndex(isAwaitingSegmentation);
+            if (pIdx >= 0) {
+                showRecordPreview(allResultRows[pIdx], pIdx, 'if-changed');
+            }
+        }
         
     } catch (e) { 
         console.error('加载列表失败', e); 
@@ -136,6 +235,7 @@ startBtn.addEventListener('click', async () => {
     try {
         startBtn.disabled = true;
         isProcessing = true;
+        lastAutoPreviewRowIdx = -1;
         startBtn.innerText = '任务下发中...';
         
         const r = await fetch(`${API_BASE}/trigger_secondary_segmentation`, {
@@ -153,6 +253,8 @@ startBtn.addEventListener('click', async () => {
         pollTimer = setInterval(() => {
             if (cycleSelect.value) loadCycleResults(cycleSelect.value);
         }, 3000);
+
+        if (cycleSelect.value) void loadCycleResults(cycleSelect.value);
         
     } catch (err) {
         showToast(err.message, { type: 'error' });
@@ -171,32 +273,8 @@ resultTableBody.addEventListener('click', (e) => {
     const record = allResultRows[idx];
 
     if (record) {
-        resultTableBody.querySelectorAll('.result-row').forEach(r => r.classList.remove('active'));
-        row.classList.add('active');
-
-        // 左侧原图
-        if (record.raw_path) {
-            originalPlaceholder.innerHTML = `<img src="${toAbsUrl(record.raw_path)}" style="max-width:100%;max-height:100%;object-fit:contain;">`;
-        }
-
-        // 右侧分割图
-        let finalResultPath = null;
-        if (record.is_secondary_processed === 1 && record.segment_paths) {
-            const segPaths = parseSegmentPaths(record.segment_paths);
-            if (segPaths.length > 0) finalResultPath = segPaths[0];
-        } else if (record.op === 1) { // 【核心修正】如果原本就是传的op=1直接分割
-            finalResultPath = record.result_path; 
-        }
-
-        if (finalResultPath) {
-            resultPlaceholder.innerHTML = `<img src="${toAbsUrl(finalResultPath)}" style="max-width:100%;max-height:100%;object-fit:contain;">`;
-        } else {
-            resultPlaceholder.innerHTML = `
-                <div style="text-align:center; opacity:0.6;">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">⏳</div>
-                    <div>尚未分割<br><small>请点击左侧按钮进行批量处理</small></div>
-                </div>`;
-        }
+        const idx = parseInt(row.getAttribute('data-idx'), 10);
+        showRecordPreview(record, Number.isFinite(idx) ? idx : -1, 'always');
     }
 });
 
@@ -213,7 +291,7 @@ async function init() {
 projectSelect.addEventListener('change', () => {
     const p = projectsData.find(x => x.id == projectSelect.value);
     cycleSelect.innerHTML = '<option value="">请选择周期</option>' +
-        (p?.cycles || []).map(c => `<option value="${c.id}">${c.start_date}</option>`).join('');
+        (p?.cycles || []).map(c => `<option value="${c.id}">${formatCycleLabel(c)}</option>`).join('');
     cycleSelect.disabled = !p;
     
     // 清空状态
@@ -224,11 +302,13 @@ projectSelect.addEventListener('change', () => {
     if (pollTimer) clearInterval(pollTimer);
     batchProgressWrap.style.display = 'none';
     isProcessing = false;
+    lastAutoPreviewRowIdx = -1;
     renderResultTable([]);
 });
 
-cycleSelect.addEventListener('change', () => { 
-    if (cycleSelect.value) loadCycleResults(cycleSelect.value); 
+cycleSelect.addEventListener('change', () => {
+    lastAutoPreviewRowIdx = -1;
+    if (cycleSelect.value) loadCycleResults(cycleSelect.value);
 });
 
 init();

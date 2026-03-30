@@ -72,6 +72,14 @@ function escapeHtml(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function formatCycleLabel(cycle) {
+    const s = cycle?.start_date;
+    const e = cycle?.end_date;
+    if (!s) return '-';
+    if (!e || e === s) return String(s);
+    return `${String(s)} ~ ${String(e)}`;
+}
+
 function getFileTypeFromUI() {
     return document.querySelector('input[name="fileType"]:checked')?.value || 'single';
 }
@@ -279,7 +287,7 @@ async function init() {
 projectSelect.addEventListener('change', () => {
     const p = projectsData.find(x => x.id == projectSelect.value);
     cycleSelect.innerHTML = '<option value="">请选择周期</option>' + 
-        (p?.cycles || []).map(c => `<option value="${c.id}">${c.start_date}</option>`).join('');
+        (p?.cycles || []).map(c => `<option value="${c.id}">${formatCycleLabel(c)}</option>`).join('');
     cycleSelect.disabled = !p;
 });
 

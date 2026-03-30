@@ -10,6 +10,12 @@
     <!-- 本页专属 3D 对比样式 -->
     <link rel="stylesheet" href="../css/recheck.css">
     <link rel="stylesheet" href="../css/toast.css">
+    <style>
+        /* 缩略图快速跳转：一行显示一张图片 */
+        .thumb-list { grid-template-columns: 1fr !important; }
+        /* 检测前/检测后对比区：一行显示一张图片 */
+        .compare-inner { flex-direction: column !important; }
+    </style>
 </head>
 
 <body class="recheck-page">

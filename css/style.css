@@ -252,6 +252,13 @@ body {
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
+/* 右上角“仅展示”的标签框：不需要点击交互 */
+.corner-label {
+    cursor: default;
+    pointer-events: none;
+    font-weight: 700;
+}
+
 /* 数据报告专属高亮样式 */
 .btn-report {
     background: rgba(56, 189, 248, 0.18);

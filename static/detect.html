@@ -16,7 +16,7 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
             返回导航中心
         </a>
-        <div class="nav-title">桥梁病害矩形检测</div>
+        <div class="nav-title">桥梁病害快速识别</div>
     </nav>
 
     <div class="app-container">
@@ -36,8 +36,8 @@
             <div class="control-group mode-switch">
                 <div class="group-title">模式</div>
                 <nav class="page-switch" aria-label="检测模式">
-                    <a href="./detect.html" aria-current="page">矩形检测</a>
-                    <a href="./detect_mask.html">像素分割</a>
+                    <a href="./detect.html" aria-current="page">快速识别</a>
+                    <a href="./detect_mask.html">精准定位</a>
                 </nav>
             </div>
             
@@ -50,6 +50,7 @@
                 </div>
                 
                 <input type="text" id="streamUrlInput" class="custom-select" 
+                       value="rtmp://47.110.239.162:1935/live/bridge"
                        placeholder="rtmp://47.110.239.162:1935/live/bridge" 
                        style="display:none; margin-top:0.75rem;">
 
@@ -68,20 +69,20 @@
                 </div>
             </div>
 
-            <button type="button" class="start-btn" id="startDetectBtn">开始矩形检测</button>
+            <button type="button" class="start-btn" id="startDetectBtn">开始快速识别</button>
             </form>
         </aside>
 
         <main class="main-workspace">
             <div class="image-display-area">
                 <div class="image-box glass-panel">
-                    <div class="box-title">原始画面 (Original)</div>
+                    <div class="box-title">原始画面</div>
                     <div class="image-placeholder" id="originalPlaceholder">
                         <span style="font-size: 3rem; opacity: 0.5;">🖼️</span>
                     </div>
                 </div>
                 <div class="image-box glass-panel">
-                    <div class="box-title">识别画面 (Detection Result)</div>
+                    <div class="box-title">识别画面</div>
                     <div class="image-placeholder" id="resultPlaceholder">
                         等待检测...
                         <div class="scan-line" style="display: none;" id="scanLine"></div>
@@ -99,7 +100,7 @@
                             <tr>
                                 <th>序号</th>
                                 <th>文件名称</th>
-                                <th>缺陷统计</th>
+                                <th>病害统计</th>
                                 <th>最高置信度</th>
                                 <th>备注</th>
                             </tr>
