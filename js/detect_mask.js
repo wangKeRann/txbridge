@@ -62,6 +62,31 @@ function parseSegmentPaths(raw) {
     return [];
 }
 
+function formatGeometryText(row) {
+    const text = String(row?.geometry_text || '').trim();
+    if (text) return text;
+
+    let gp = row?.geometry_params;
+    if (typeof gp === 'string') {
+        const s = gp.trim();
+        if (!s) return '-';
+        try { gp = JSON.parse(s); } catch (_) { return '-'; }
+    }
+    if (!gp || typeof gp !== 'object') return '-';
+
+    if (Number.isFinite(Number(gp.length_m)) || Number.isFinite(Number(gp.width_mm))) {
+        const len = Number(gp.length_m);
+        const wid = Number(gp.width_mm);
+        const lenText = Number.isFinite(len) ? `长:${len.toFixed(2)}m` : '';
+        const widText = Number.isFinite(wid) ? `宽:${wid.toFixed(1)}mm` : '';
+        return [lenText, widText].filter(Boolean).join('; ') || '-';
+    }
+    if (Number.isFinite(Number(gp.area_m2))) {
+        return `面积:${Number(gp.area_m2).toFixed(4)}m²`;
+    }
+    return '-';
+}
+
 /** 与表格「待分割」一致：高危、尚未二次分割、且非 op=1 直出结果 */
 function isAwaitingSegmentation(r) {
     if (Number(r.has_high_conf) !== 1) return false;
@@ -138,14 +163,16 @@ function renderResultTable(rows) {
     }
     
     resultTableBody.innerHTML = rows.map((r, i) => {
-        let counts = r.defect_counts;
-        if (typeof counts === 'string') {
-            try { counts = JSON.parse(counts.replace(/'/g, '"')); } catch(_) { counts = {}; }
-        }
-        const defectStr = Object.entries(counts || {}).map(([name, num]) => `${name}:${num}`).join(', ') || '无';
+        const diseaseName = String(r.disease_name || r.disease_type || '未知');
+        const confNum = Number(r.confidence ?? r.max_confidence);
+        const diseaseText = Number.isFinite(confNum) && confNum > 0
+            ? `${diseaseName}（${confNum.toFixed(2)}）`
+            : diseaseName;
+        const geometryText = formatGeometryText(r);
+        const riskLevel = String(r.risk_level || r.severity || '未知');
         
         // 【核心修正】op=1 才是直接生成的分割图
-        const isDone = r.is_secondary_processed === 1 || r.op === 1;
+        const isDone = Number(r.is_secondary_processed) === 1 || Number(r.op) === 1;
         const statusHtml = isDone
             ? `<span style="color:#a6e3a1;">已分割</span>`
             : `<span style="color:#fab387;">待分割</span>`;
@@ -153,11 +180,11 @@ function renderResultTable(rows) {
         return `
             <tr data-idx="${i}" class="result-row${isDone ? ' result-row--done' : ''}">
                 <td class="col-pick"><span class="row-pick" aria-hidden="true"></span>${String(i + 1).padStart(2, '0')}</td>
-                <td>${r.filename}</td>
-                <td style="color:#f38ba8;">${defectStr}</td>
-                <td>${(r.max_confidence || 0).toFixed(2)}</td>
+                <td>${escapeHtml(r.filename || '-')}</td>
+                <td style="color:#f38ba8;">${escapeHtml(diseaseText)}</td>
+                <td>${escapeHtml(geometryText)}</td>
+                <td>${escapeHtml(riskLevel)}</td>
                 <td>${statusHtml}</td>
-                <td>${escapeHtml(r.remarks || '-')}</td>
             </tr>
         `;
     }).join('');
@@ -171,12 +198,12 @@ async function loadCycleResults(cycleId) {
         
         // 【核心修正】过滤：只保留“高危的” 或 “已二次分割的” 或 “原本就是直接传op=1分割的”
         allResultRows = (Array.isArray(rows) ? rows : []).filter(row => 
-            row.has_high_conf === 1 || row.is_secondary_processed === 1 || row.op === 1
+            Number(row.has_high_conf) === 1 || Number(row.is_secondary_processed) === 1 || Number(row.op) === 1
         );
         
         // 【核心修正】计算待处理：只要是高危且没被分割过的，就是待办
         pendingTaskCount = allResultRows.filter(row => 
-            row.has_high_conf === 1 && row.is_secondary_processed === 0
+            Number(row.has_high_conf) === 1 && Number(row.is_secondary_processed) === 0 && Number(row.op) !== 1
         ).length;
 
         // 更新左侧看板 UI

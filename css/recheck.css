@@ -180,6 +180,23 @@
     border-radius: 4px;
 }
 
+.dispatch-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    color: rgba(226, 232, 240, 0.92);
+    font-size: 0.88rem;
+    user-select: none;
+}
+
+.dispatch-select .hr-check {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: #60a5fa;
+}
+
 @media (max-width: 1024px) {
     .recheck-actions {
         justify-content: stretch;

@@ -111,12 +111,40 @@ function getDefectTypeText(item) {
     return '-';
 }
 
+function getGeometryText(item) {
+    const direct = String(item?.geometry_text ?? item?.geometryText ?? '').trim();
+    if (direct) return direct;
+
+    let gp = item?.geometry_params ?? item?.geometryParams;
+    if (typeof gp === 'string') {
+        const s = gp.trim();
+        if (!s) return '-';
+        try { gp = JSON.parse(s); } catch (_) { return '-'; }
+    }
+    if (!gp || typeof gp !== 'object') return '-';
+
+    const lengthM = Number(gp.length_m);
+    const widthMm = Number(gp.width_mm);
+    if (Number.isFinite(lengthM) || Number.isFinite(widthMm)) {
+        const parts = [];
+        if (Number.isFinite(lengthM)) parts.push(`长:${lengthM.toFixed(2)}m`);
+        if (Number.isFinite(widthMm)) parts.push(`宽:${widthMm.toFixed(1)}mm`);
+        return parts.join('; ') || '-';
+    }
+    const areaM2 = Number(gp.area_m2);
+    if (Number.isFinite(areaM2)) return `面积:${areaM2.toFixed(4)}m²`;
+    return '-';
+}
+
 function isHighRisk(item) {
-    const s = String(item?.severity ?? '').trim();
-    if (!s) return false;
-    if (s.includes('高') || /high/i.test(s) || s === '3') return true;
-    // 兼容后端若用“高危”/“严重”等
-    if (s.includes('危') || s.includes('严重')) return true;
+    const risk = String(item?.risk_level ?? item?.riskLevel ?? '').trim();
+    const severity = String(item?.severity ?? '').trim();
+    const lv = risk || severity;
+    if (!lv) return false;
+    // 仅按风险等级/严重度判断，不按置信度数值筛选
+    if (lv.includes('高危') || lv.includes('高')) return true;
+    if (lv.includes('严重') || /high/i.test(lv)) return true;
+    if (lv === '3') return true;
     return false;
 }
 
@@ -137,7 +165,7 @@ function resetViewer(message) {
         thumbList.innerHTML = `<div class="thumb-empty">${msg}</div>`;
     }
     if (highRiskTableBody) {
-        highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">${msg}</td></tr>`;
+        highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">${msg}</td></tr>`;
     }
 }
 
@@ -208,16 +236,14 @@ async function loadReviewLists(cycleId) {
         return;
     }
     try {
+        const res = await fetch(API_BASE + '/detection-results?cycle_id=' + cycleId);
+        const allRows = await res.json();
+        const rows = Array.isArray(allRows) ? allRows : [];
 
-        const [pendingRes, highRes] = await Promise.all([
-            fetch(API_BASE + '/reviews/list?cycle_id=' + cycleId + '&status=0'),
-            fetch(API_BASE + '/reviews/list?cycle_id=' + cycleId + '&status=1')
-        ]);
+        // review_status: 0=待复检, 1=确认为高危, 2=模型误判
+        pendingItems = rows.filter((row) => Number(row?.review_status) === 0 && isHighRisk(row));
+        highRiskItems = rows.filter((row) => Number(row?.review_status) === 1 && isHighRisk(row));
 
-        const rawPending = await pendingRes.json();
-        // 只展示“模型判为高危”且未人工复检的记录
-        pendingItems = (Array.isArray(rawPending) ? rawPending : []).filter(isHighRisk);
-        highRiskItems = await highRes.json();
         currentIndex = 0;
         renderThumbnails();
         renderCurrent();
@@ -346,37 +372,38 @@ function renderHighRiskTable() {
     if (!highRiskTableBody) return;
     const cycleId = getCurrentCycleId();
     if (!cycleId) {
-        highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td></tr>`;
+        highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td></tr>`;
         updateSelectedCount();
         return;
     }
-    const visible = (highRiskItems || []).filter(x => x && x.work_order_id == null);
+    // 仅展示“已确认为高危 + 尚未派单”的病害，派过单的不再出现在派单列表里
+    const visible = (highRiskItems || [])
+        .filter(Boolean)
+        .filter(item => item?.work_order_id == null);
     if (visible.length === 0) {
-        highRiskTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无已确认高危记录</td></tr>`;
+        highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无可派发的高危病害记录</td></tr>`;
         updateSelectedCount();
         return;
     }
     highRiskTableBody.innerHTML = visible.map((item, idx) => {
-        const canSelect = true;
         const relUrl = getResultImagePath(item) || getRawImagePath(item);
         const imgUrl = toAbsUrl(relUrl);
-        const sev = escapeHtml(item.severity || '-');
-        const rawConf = item?.confidence ?? item?.max_confidence ?? item?.confidence_value ?? item?.score;
-        const confText = (rawConf === undefined || rawConf === null || String(rawConf).trim() === '')
-            ? '-'
-            : (Number.isFinite(Number(rawConf)) ? Number(rawConf).toFixed(2) : String(rawConf));
-        const wo = '未派单';
+        const riskText = escapeHtml(item.risk_level || item.riskLevel || item.severity || '-');
+        const geometryText = escapeHtml(getGeometryText(item));
+        const dispatched = item?.work_order_id != null;
         return `
             <tr>
-                <td>
-                    <input type="checkbox" class="hr-check" data-id="${item.id}" />
-                </td>
                 <td>${idx + 1}</td>
                 <td>${imgUrl ? `<img src="${imgUrl}" alt="">` : '<span style="opacity:0.6;">无图</span>'}</td>
                 <td><span style="color:#f38ba8;">${escapeHtml(getDefectTypeText(item))}</span></td>
-                <td>${escapeHtml(confText)}</td>
-                <td>${sev}</td>
-                <td>${wo}</td>
+                <td>${geometryText}</td>
+                <td>${riskText}</td>
+                <td>
+                    <label class="dispatch-select">
+                        <input type="checkbox" class="hr-check" data-id="${item.id}" ${dispatched ? 'disabled' : ''} />
+                        <span>${dispatched ? '已派单' : '选择派单'}</span>
+                    </label>
+                </td>
             </tr>
         `;
     }).join('');
@@ -512,4 +539,35 @@ async function init() {
 }
 
 init();
+
+// 处理浏览器后退/返回时的 bfcache：页面可能不会重新执行 init()，
+// 导致“已派单”的 disabled 勾选状态不会刷新。
+let lastRefreshTs = 0;
+async function refreshReviewListsIfCycleSelected() {
+    const cycleId = getCurrentCycleId();
+    if (!cycleId) return;
+    const now = Date.now();
+    // 节流：避免频繁 focus 时重复拉取
+    if (now - lastRefreshTs < 1500) return;
+    lastRefreshTs = now;
+    try {
+        await loadReviewLists(cycleId);
+    } catch (e) {
+        console.error('refreshReviewListsIfCycleSelected error:', e);
+    }
+}
+
+// bfcache 场景：使用 pageshow 的 persisted 标记判断“从缓存恢复”
+window.addEventListener('pageshow', (e) => {
+    if (e?.persisted) {
+        refreshReviewListsIfCycleSelected();
+    }
+});
+
+// 兜底：切回该页时刷新（节流已避免过于频繁）
+window.addEventListener('focus', () => {
+    if (document.visibilityState === 'visible') {
+        refreshReviewListsIfCycleSelected();
+    }
+});
 

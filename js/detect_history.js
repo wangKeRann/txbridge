@@ -194,7 +194,7 @@
                     <div><span class="wo-dialog-meta-label">状态</span><span class="wo-dialog-status-chip"><span class="wo-dialog-status-dot"></span>${escapeHtml(data.status_text || '')}</span></div>
                     <div><span class="wo-dialog-meta-label">桥梁</span>${escapeHtml(data.bridge_name || '-')}</div>
                     <div><span class="wo-dialog-meta-label">地址</span>${escapeHtml(data.bridge_address || '-')}</div>
-                    <div><span class="wo-dialog-meta-label">负责人</span>${escapeHtml(data.unit || '-')}</div>
+                    <div><span class="wo-dialog-meta-label">负责单位</span>${escapeHtml(data.unit || '-')}</div>
                     <div><span class="wo-dialog-meta-label">派发时间</span>${formatDateTimeToHour(data.dispatch_time)}</div>
                     <div><span class="wo-dialog-meta-label">要求完成</span>${formatDateTimeToHour(data.deadline)}</div>
                     <div><span class="wo-dialog-meta-label">备注</span>${escapeHtml(data.remarks || '无')}</div>

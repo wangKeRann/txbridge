@@ -40,11 +40,11 @@ function computeBridgeTags(project) {
 function openModal(id) {
     document.getElementById(id).classList.add('active');
 
-    // 新建桥梁档案：默认填写“工程局”
+    // 新建桥梁档案：默认填写“天巡桥梁养护中心”
     if (id === 'projectModal') {
         const unitEl = document.getElementById('p_unit');
         if (unitEl && unitEl.value.trim() === '') {
-            unitEl.value = '工程局';
+            unitEl.value = '天巡桥梁养护中心';
         }
     }
 }
@@ -200,7 +200,7 @@ async function submitProject() {
         closeModal('projectModal');
         document.getElementById('p_name').value = '';
         document.getElementById('p_addr').value = '';
-        document.getElementById('p_unit').value = '工程局';
+        document.getElementById('p_unit').value = '天巡桥梁养护中心';
         document.getElementById('p_remark').value = '';
         if (tagsInput) tagsInput.value = '';
         await loadProjects();
@@ -215,6 +215,8 @@ let startPicker = null, endPicker = null;
 
 document.getElementById('btnAddCycle').addEventListener('click', () => {
     if (!currentProjectId) { showToast('请先选择桥梁项目', { type: 'warning' }); return; }
+    const ownerInput = document.getElementById('cycleOwner');
+    if (ownerInput) ownerInput.value = '';
     const startWrap = document.getElementById('cycleStartWrap');
     const endWrap = document.getElementById('cycleEndWrap');
     startWrap.innerHTML = '';
@@ -253,10 +255,13 @@ async function submitCycle() {
         return;
     }
     const finalEnd = endStr || startStr;
+    const ownerInput = document.getElementById('cycleOwner');
+    const owner = ownerInput ? ownerInput.value.trim() : '';
     const payload = {
         project_id: Number(projectId),
         start_date: String(startStr).trim(),
-        end_date: String(finalEnd || startStr).trim()
+        end_date: String(finalEnd || startStr).trim(),
+        owner
     };
     try {
         const r = await fetch(API_BASE + '/cycles', {

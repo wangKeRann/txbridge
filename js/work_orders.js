@@ -171,11 +171,10 @@ async function loadPrefill(projectId, cycleId) {
         prefillBox.innerHTML = `
             <div>桥梁：${escapeHtml(data.bridge_name || '-')}</div>
             <div>地址：${escapeHtml(data.bridge_address || '-')}</div>
-            <div>负责人：${escapeHtml(data.unit || '-')}</div>
+            <div>负责单位：${escapeHtml(data.unit || '-')}</div>
             <div>周期：${escapeHtml(data.cycle_start_date || '-')} ~ ${escapeHtml(data.cycle_end_date || '-')}</div>
             <div>可派发高危数量：${data.high_risk_count ?? 0}</div>
         `;
-        // 将负责人信息用于 create payload（字段仍为 unit）
         prefillBox.dataset.unit = data.unit || '';
     } catch (e) {
         prefillBox.textContent = e.message || '加载失败';
@@ -301,7 +300,7 @@ function openOrderDetail(orderId) {
             metaEl.innerHTML = `
                 <span class="wo-dialog-meta-label">桥梁</span><span>${escapeHtml(data.bridge_name || '-')}</span>
                 <span class="wo-dialog-meta-label">地址</span><span>${escapeHtml(data.bridge_address || '-')}</span>
-                <span class="wo-dialog-meta-label">负责人</span><span>${escapeHtml(data.unit || '-')}</span>
+                <span class="wo-dialog-meta-label">负责单位</span><span>${escapeHtml(data.unit || '-')}</span>
                 <span class="wo-dialog-meta-label">要求完成</span><span>${escapeHtml(data.deadline || '-')}</span>
                 <span class="wo-dialog-meta-label">派发时间</span><span>${escapeHtml(data.dispatch_time || '-')}</span>
                 <span class="wo-dialog-meta-label">备注</span><span>${escapeHtml(data.remarks || '-')}</span>
@@ -446,26 +445,28 @@ async function init() {
         });
         projectSelect.disabled = false;
 
-        if (urlProjectId) {
+        const pidInt = urlProjectId ? parseInt(urlProjectId, 10) : null;
+        if (pidInt) {
             projectSelect.value = urlProjectId;
-            fillCycles(parseInt(urlProjectId, 10));
+            fillCycles(pidInt);
+
+            // 从 recheck 直接跳转时，带了 cycleId：把历史加载放到候选加载之后，
+            // 避免偶发的时序/竞态问题导致你“看起来历史没出来”。
             if (urlCycleId) {
                 setTimeout(async () => {
                     cycleSelect.value = urlCycleId;
-                    const pid = parseInt(urlProjectId, 10);
                     const cid = parseInt(urlCycleId, 10);
-                    if (pid && cid) {
-                        await loadPrefill(pid, cid);
-                        await loadCandidates(pid, cid);
+                    if (pidInt && cid) {
+                        await loadPrefill(pidInt, cid);
+                        await loadCandidates(pidInt, cid);
+                        await loadHistory(pidInt);
                     }
                 }, 80);
-            }
-            const pidInt = parseInt(urlProjectId, 10);
-            if (pidInt) {
+            } else {
                 await loadHistory(pidInt);
             }
         } else {
-            // 默认加载全部历史工单
+            // 默认加载全部历史工单（不带项目参数）
             await loadHistory(null);
         }
     } catch (e) {

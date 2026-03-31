@@ -13,8 +13,6 @@
     <style>
         /* 缩略图快速跳转：一行显示一张图片 */
         .thumb-list { grid-template-columns: 1fr !important; }
-        /* 检测前/检测后对比区：一行显示一张图片 */
-        .compare-inner { flex-direction: column !important; }
     </style>
 </head>
 
@@ -103,18 +101,17 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width:56px;" title="键盘快捷键：Ctrl+A 全选 / 取消全选高危记录">选择</th>
                                 <th>#</th>
                                 <th>缩略图</th>
-                                <th>缺陷类型</th>
-                                <th>置信度</th>
+                                <th>病害类型</th>
+                                <th>几何参数</th>
                                 <th>危险等级</th>
-                                <th>派单</th>
+                                <th>派单（勾选）</th>
                             </tr>
                         </thead>
                         <tbody id="highRiskTableBody">
                             <tr>
-                                <td colspan="7" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td>
+                                <td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td>
                             </tr>
                         </tbody>
                     </table>

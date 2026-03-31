@@ -89,7 +89,7 @@
         <main class="main-workspace">
             <div class="image-display-area">
                 <div class="image-box glass-panel">
-                    <div class="box-title">病害局部原图</div>
+                    <div class="box-title">含病害图像</div>
                     <div class="image-placeholder" id="originalPlaceholder">
                         <span style="font-size: 3rem; opacity: 0.5;">🖼️</span>
                     </div>
@@ -104,10 +104,7 @@
 
             <div class="data-table-area glass-panel">
                 <div class="group-title" style="margin-bottom: 0;">
-                    <span>需要精细分析的重点病害列表</span>
-                </div>
-                <div style="font-size: 0.85rem; opacity: 0.7; margin-top: 0.25rem; margin-bottom: 0.75rem;">
-                    注：最高置信度 > 0.9 则认为该图像为含病害图像
+                    <span>需要精细化分割的病害图像</span>
                 </div>
                 <div class="table-wrapper">
                     <table>
@@ -115,10 +112,10 @@
                             <tr>
                                 <th class="col-pick">序号</th>
                                 <th>文件名称</th>
-                                <th>缺陷统计</th>
-                                <th>初筛置信度</th>
-                                <th>分割状态</th> 
-                                <th>备注</th>
+                                <th>病害类别</th>
+                                <th>几何参数</th>
+                                <th>风险等级</th>
+                                <th>分割状态</th>
                             </tr>
                         </thead>
                         <tbody id="resultTableBody">
