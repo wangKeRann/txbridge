@@ -169,22 +169,24 @@ function renderResultTable(rows) {
             ? `${diseaseName}（${confNum.toFixed(2)}）`
             : diseaseName;
         const geometryText = formatGeometryText(r);
-        const riskLevel = String(r.risk_level || r.severity || '未知');
-        
+
         // 【核心修正】op=1 才是直接生成的分割图
         const isDone = Number(r.is_secondary_processed) === 1 || Number(r.op) === 1;
-        const statusHtml = isDone
-            ? `<span style="color:#a6e3a1;">已分割</span>`
-            : `<span style="color:#fab387;">待分割</span>`;
+
+        // 已分割的才显示后端给的风险等级；未分割用 "-" 占位，避免默认看起来都是“高危”
+        const riskLevel = isDone
+            ? String(r.risk_level || r.severity || '未知')
+            : '-';
+        const remarkText = String(r.remarks || '').trim();
 
         return `
-            <tr data-idx="${i}" class="result-row${isDone ? ' result-row--done' : ''}">
+            <tr data-idx="${i}" class="result-row">
                 <td class="col-pick"><span class="row-pick" aria-hidden="true"></span>${String(i + 1).padStart(2, '0')}</td>
                 <td>${escapeHtml(r.filename || '-')}</td>
                 <td style="color:#f38ba8;">${escapeHtml(diseaseText)}</td>
                 <td>${escapeHtml(geometryText)}</td>
                 <td>${escapeHtml(riskLevel)}</td>
-                <td>${statusHtml}</td>
+                <td>${remarkText ? escapeHtml(remarkText) : '-'}</td>
             </tr>
         `;
     }).join('');
@@ -201,10 +203,23 @@ async function loadCycleResults(cycleId) {
             Number(row.has_high_conf) === 1 || Number(row.is_secondary_processed) === 1 || Number(row.op) === 1
         );
         
-        // 【核心修正】计算待处理：只要是高危且没被分割过的，就是待办
-        pendingTaskCount = allResultRows.filter(row => 
-            Number(row.has_high_conf) === 1 && Number(row.is_secondary_processed) === 0 && Number(row.op) !== 1
-        ).length;
+        // 【核心修正】计算待处理：
+        // - 逻辑上：只要是高危且没被分割过的，就是待办（isAwaitingSegmentation）
+        // - 数量上：按照“图片张数”统计，按 filename 去重，而不是按病害记录行数
+        const awaiting = allResultRows.filter(isAwaitingSegmentation);
+        const nameSet = new Set();
+        awaiting.forEach(row => {
+            const name = row?.filename || '';
+            if (name) {
+                nameSet.add(name);
+            } else {
+                // 没有文件名时，用 id 兜底，避免被完全忽略
+                if (row?.id != null) {
+                    nameSet.add(`__id_${row.id}`);
+                }
+            }
+        });
+        pendingTaskCount = nameSet.size;
 
         // 更新左侧看板 UI
         pendingCountEl.innerText = pendingTaskCount;
@@ -218,76 +233,88 @@ async function loadCycleResults(cycleId) {
             taskStatusTextEl.style.color = "rgba(255,255,255,0.6)";
             startBtn.disabled = true;
             startBtn.innerText = "暂无任务";
-            
-            // 如果轮询正在进行，且任务归零，说明后台跑完了，停止轮询
-            if (isProcessing) {
-                isProcessing = false;
-                if (pollTimer) clearInterval(pollTimer);
-                batchProgressWrap.style.display = 'none';
-                lastAutoPreviewRowIdx = -1;
-                if (batchProgressText) batchProgressText.textContent = '后台处理中...';
-                if (batchProgressName) {
-                    batchProgressName.textContent = '自动刷新';
-                    batchProgressName.removeAttribute('title');
-                }
-                showToast('所有高危病害均已精细分割完成！', { type: 'success' });
-            }
         }
 
         renderResultTable(allResultRows);
 
-        if (isProcessing && batchProgressText) {
-            batchProgressText.textContent = pendingTaskCount > 0
-                ? `处理中 · 剩余 ${pendingTaskCount} 张`
-                : '处理中…';
-        }
-
-        // 批量分割进行中：自动展示当前队列首张待分割原图，无需手动点选
-        if (isProcessing) {
-            const pIdx = allResultRows.findIndex(isAwaitingSegmentation);
-            if (pIdx >= 0) {
-                showRecordPreview(allResultRows[pIdx], pIdx, 'if-changed');
-            }
-        }
-        
     } catch (e) { 
         console.error('加载列表失败', e); 
     }
 }
 
-// 触发后台批量任务
+// 触发前端任务队列：依次进行深度分割
 startBtn.addEventListener('click', async () => {
-    if (pendingTaskCount === 0) return;
+    // 重新获取一遍待处理列表
+    const awaiting = allResultRows.filter(isAwaitingSegmentation);
+    if (awaiting.length === 0) return;
     
     try {
         startBtn.disabled = true;
         isProcessing = true;
         lastAutoPreviewRowIdx = -1;
-        startBtn.innerText = '任务下发中...';
+        startBtn.innerText = '队列处理中...';
         
-        const r = await fetch(`${API_BASE}/trigger_secondary_segmentation`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-        });
-        
-        if (!r.ok) throw new Error('触发失败');
-        
-        showToast('已下发至后台算力节点，请观察表格状态更新', { type: 'success' });
-        
-        // UI 变身为“处理中”状态，并开启每 3 秒一次的静默刷新
         batchProgressWrap.style.display = 'block';
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(() => {
-            if (cycleSelect.value) loadCycleResults(cycleSelect.value);
-        }, 3000);
 
-        if (cycleSelect.value) void loadCycleResults(cycleSelect.value);
+        // 核心逻辑：前端串行遍历，逐个调用深度分割接口
+        for (let i = 0; i < awaiting.length; i++) {
+            const record = awaiting[i];
+            
+            // 1. 更新正在处理的 UI 状态
+            if (batchProgressText) {
+                batchProgressText.textContent = `处理中 · 剩余 ${awaiting.length - i} 张`;
+            }
+            if (batchProgressName) batchProgressName.textContent = record.filename || '未知文件';
+            
+            // 2. 自动滚动并预览当前正在处理的图片
+            const rowIdx = allResultRows.findIndex(r => r.id === record.id);
+            if (rowIdx >= 0) showRecordPreview(record, rowIdx, 'always');
+
+            try {
+                // 3. 发起明确的单条分割请求
+                const res = await fetch(`${API_BASE}/deep-segment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ record_id: record.id })
+                });
+                
+                if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
+                const data = await res.json();
+                
+                // 4. 请求成功，直接在前端内存中更新该条记录的数据
+                record.segment_paths = JSON.stringify(data.segment_paths || []);
+                record.detection_items = data.detections || [];
+                record.is_secondary_processed = 1;
+                
+                // 5. 局部刷新表格和视图
+                renderResultTable(allResultRows);
+                if (rowIdx >= 0) {
+                    showRecordPreview(record, rowIdx, 'always'); // 更新为显示分割后的图
+                }
+
+            } catch (err) {
+                console.error(`记录 ID ${record.id} 分割失败:`, err);
+                showToast(`图片 ${record.filename} 分割失败，已跳过`, { type: 'error' });
+                // 发生错误时继续处理队列中的下一张
+            }
+        }
+        
+        // 队列全部执行完毕
+        showToast('所有高危病害均已精细分割完成！', { type: 'success' });
         
     } catch (err) {
         showToast(err.message, { type: 'error' });
+    } finally {
+        // 收尾清理状态
         isProcessing = false;
+        batchProgressWrap.style.display = 'none';
         startBtn.disabled = false;
         startBtn.innerText = '一键批量分割';
+        
+        // 重新从服务器拉取一次最新数据，确保状态完全同步
+        if (cycleSelect.value) {
+            await loadCycleResults(cycleSelect.value);
+        }
     }
 });
 

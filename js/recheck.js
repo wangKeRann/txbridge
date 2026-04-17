@@ -57,7 +57,38 @@ function getRawImagePath(item) {
     return normalizeApiUploadPath(item?.raw_path ?? item?.raw_url ?? '', 'archive_raw');
 }
 
+// 解析 segment_paths（可能是数组，也可能是 JSON 字符串）
+function parseSegmentPaths(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw === 'string') {
+        const s = raw.trim();
+        if (!s) return [];
+        try {
+            const parsed = JSON.parse(s);
+            return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+        } catch (_) {
+            try {
+                const parsed = JSON.parse(s.replace(/'/g, '"'));
+                return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+            } catch (_) {
+                return [];
+            }
+        }
+    }
+    return [];
+}
+
 function getResultImagePath(item) {
+    // 1) 优先使用二次分割生成的专属病害图
+    if (item?.segment_paths) {
+        const segPaths = parseSegmentPaths(item.segment_paths);
+        if (segPaths.length > 0) {
+            return normalizeApiUploadPath(segPaths[0], 'segmentation');
+        }
+    }
+
+    // 2) 兜底使用原始检测结果图
     return normalizeApiUploadPath(item?.result_path ?? item?.result_url ?? '', 'results_detect');
 }
 
@@ -212,6 +243,7 @@ function renderThumbnails() {
         const relUrl = getResultImagePath(item) || getRawImagePath(item);
         const imgUrl = toAbsUrl(relUrl);
         const name = getDefectTypeText(item);
+        const geom = getGeometryText(item);
         const div = document.createElement('div');
         div.className = 'thumb-item' + (idx === currentIndex ? ' active' : '');
         div.innerHTML = `
@@ -220,6 +252,9 @@ function renderThumbnails() {
             </div>
             <div class="thumb-info">
                 <div class="thumb-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
+                <div class="thumb-geom" title="${escapeHtml(geom)}" style="font-size:0.8rem;color:rgba(226,232,240,0.7);margin-top:2px;">
+                    ${escapeHtml(geom)}
+                </div>
             </div>
         `;
         div.addEventListener('click', () => {
@@ -377,9 +412,10 @@ function renderHighRiskTable() {
         return;
     }
     // 仅展示“已确认为高危 + 尚未派单”的病害，派过单的不再出现在派单列表里
+    // 支持后端的虚拟标识：defect_work_order_id（缺陷级别派单）或 work_order_id（图片级别派单）
     const visible = (highRiskItems || [])
         .filter(Boolean)
-        .filter(item => item?.work_order_id == null);
+        .filter(item => (item?.defect_work_order_id == null && item?.work_order_id == null));
     if (visible.length === 0) {
         highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无可派发的高危病害记录</td></tr>`;
         updateSelectedCount();
@@ -390,7 +426,8 @@ function renderHighRiskTable() {
         const imgUrl = toAbsUrl(relUrl);
         const riskText = escapeHtml(item.risk_level || item.riskLevel || item.severity || '-');
         const geometryText = escapeHtml(getGeometryText(item));
-        const dispatched = item?.work_order_id != null;
+        const dispatched = item?.defect_work_order_id != null || item?.work_order_id != null;
+        const checkboxId = item?.virtual_id || item?.id;
         return `
             <tr>
                 <td>${idx + 1}</td>
@@ -400,7 +437,7 @@ function renderHighRiskTable() {
                 <td>${riskText}</td>
                 <td>
                     <label class="dispatch-select">
-                        <input type="checkbox" class="hr-check" data-id="${item.id}" ${dispatched ? 'disabled' : ''} />
+                        <input type="checkbox" class="hr-check" data-id="${checkboxId}" ${dispatched ? 'disabled' : ''} />
                         <span>${dispatched ? '已派单' : '选择派单'}</span>
                     </label>
                 </td>
@@ -481,7 +518,8 @@ if (btnCreateWorkOrder) {
             return;
         }
         const checks = Array.from(document.querySelectorAll('.hr-check:checked'));
-        const ids = checks.map(c => parseInt(c.getAttribute('data-id'), 10)).filter(Number.isFinite);
+        // 注意：virtual_id 里可能包含 '_'，不能 parseInt，否则会被截断成 DB_ID
+        const ids = checks.map(c => c.getAttribute('data-id')).filter(Boolean);
         if (ids.length === 0) {
             showToast('请先勾选要生成工单的高危病害（未派单）', { type: 'warning' });
             return;

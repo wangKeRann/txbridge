@@ -61,6 +61,11 @@ function getRawImageUrl(item) {
 }
 
 function getResultImageUrl(item) {
+    // 优先使用二次分割产出的单病害图
+    const segPaths = parseSegmentPaths(item?.segment_paths);
+    if (segPaths.length > 0) {
+        return normalizeApiUploadPath(segPaths[0], 'segmentation');
+    }
     return normalizeApiUploadPath(item?.result_url ?? item?.result_path ?? '', 'results_detect');
 }
 
@@ -85,6 +90,25 @@ function parseDefectCounts(raw) {
         return JSON.parse(raw.replace(/'/g, '"'));
     } catch (_) {
         return null;
+    }
+}
+
+function parseSegmentPaths(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (typeof raw !== 'string') return [];
+    const s = raw.trim();
+    if (!s) return [];
+    try {
+        const parsed = JSON.parse(s);
+        return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch (_) {
+        try {
+            const parsed = JSON.parse(s.replace(/'/g, '"'));
+            return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+        } catch (_) {
+            return [];
+        }
     }
 }
 
@@ -113,12 +137,37 @@ function getConfidenceText(item) {
     return Number.isFinite(n) ? n.toFixed(2) : String(raw);
 }
 
+function getGeometryText(item) {
+    const direct = String(item?.geometry_text ?? item?.geometryText ?? '').trim();
+    if (direct) return direct;
+
+    let gp = item?.geometry_params ?? item?.geometryParams;
+    if (typeof gp === 'string') {
+        const s = gp.trim();
+        if (!s) return '-';
+        try { gp = JSON.parse(s); } catch (_) { return '-'; }
+    }
+    if (!gp || typeof gp !== 'object') return '-';
+
+    const lengthM = Number(gp.length_m);
+    const widthMm = Number(gp.width_mm);
+    if (Number.isFinite(lengthM) || Number.isFinite(widthMm)) {
+        const parts = [];
+        if (Number.isFinite(lengthM)) parts.push(`长:${lengthM.toFixed(2)}m`);
+        if (Number.isFinite(widthMm)) parts.push(`宽:${widthMm.toFixed(1)}mm`);
+        return parts.join('; ') || '-';
+    }
+    const areaM2 = Number(gp.area_m2);
+    if (Number.isFinite(areaM2)) return `面积:${areaM2.toFixed(4)}m²`;
+    return '-';
+}
+
 function parseSelectedIds(raw) {
     if (!raw) return [];
     return String(raw)
         .split(',')
-        .map(s => parseInt(s.trim(), 10))
-        .filter(Number.isFinite);
+        .map(s => String(s).trim())
+        .filter(Boolean);
 }
 
 function formatDateTimeToHour(val) {
@@ -184,26 +233,27 @@ async function loadPrefill(projectId, cycleId) {
 function renderCandidates() {
     if (!candidateBody) return;
     if (!candidates || candidates.length === 0) {
-        candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">暂无可派发候选</td></tr>';
+        candidateBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">暂无可派发候选</td></tr>';
         if (candidateCount) candidateCount.textContent = '0 条';
         return;
     }
     if (candidateCount) candidateCount.textContent = `${candidates.length} 条`;
 
     const set = new Set(preselectedIds.map(x => String(x)));
-    candidateBody.innerHTML = candidates.map((item, idx) => {
+    candidateBody.innerHTML = candidates.map((item) => {
         const img = toAbsUrl(getResultImageUrl(item) || getRawImageUrl(item));
-        const checked = set.has(String(item.id)) ? 'checked' : '';
+        const checkboxId = item?.virtual_id || item?.id;
+        const checked = set.has(String(checkboxId)) ? 'checked' : '';
         const defectType = getDefectTypeText(item);
-        const confText = getConfidenceText(item);
+        const geometryText = getGeometryText(item);
+        const riskText = item?.risk_level ?? item?.riskLevel ?? item?.severity ?? '-';
         return `
             <tr>
-                <td><input type="checkbox" class="cand-check" data-id="${item.id}" ${checked}></td>
-                <td>${idx + 1}</td>
+                <td><input type="checkbox" class="cand-check" data-id="${checkboxId}" ${checked}></td>
                 <td>${img ? `<img src="${img}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;">` : '<span style="opacity:0.6;">无图</span>'}</td>
                 <td><span style="color:#f38ba8;">${escapeHtml(defectType)}</span></td>
-                <td>${escapeHtml(confText)}</td>
-                <td>${escapeHtml(item.severity || '-')}</td>
+                <td>${escapeHtml(geometryText)}</td>
+                <td>${escapeHtml(riskText)}</td>
             </tr>
         `;
     }).join('');
@@ -211,7 +261,7 @@ function renderCandidates() {
 
 async function loadCandidates(projectId, cycleId) {
     candidates = [];
-    if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">加载中...</td></tr>';
+    if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">加载中...</td></tr>';
     try {
         const r = await fetch(API_BASE + `/work-orders/candidates?project_id=${projectId}&cycle_id=${cycleId}`);
         const data = await r.json();
@@ -222,7 +272,7 @@ async function loadCandidates(projectId, cycleId) {
         candidates = Array.isArray(data) ? data : [];
         renderCandidates();
     } catch (e) {
-        if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#f38ba8;padding:2rem;">加载候选失败</td></tr>';
+        if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#f38ba8;padding:2rem;">加载候选失败</td></tr>';
         if (window.showToast) showToast(e.message || '加载候选失败', { type: 'error' });
     }
 }
@@ -353,8 +403,8 @@ function closeOrderDetail() {
 
 function getSelectedDefectIds() {
     return Array.from(document.querySelectorAll('.cand-check:checked'))
-        .map(el => parseInt(el.getAttribute('data-id'), 10))
-        .filter(Number.isFinite);
+        .map(el => el.getAttribute('data-id'))
+        .filter(Boolean);
 }
 
 async function dispatchWorkOrder(projectId, cycleId) {
@@ -486,7 +536,7 @@ async function init() {
             cycleSelect.disabled = true;
             cycleSelect.innerHTML = '<option value="">先选择项目</option>';
         }
-        if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目与周期</td></tr>';
+        if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:rgba(255,255,255,0.35);padding:2rem;">请选择项目与周期</td></tr>';
         if (prefillBox) prefillBox.textContent = '请选择项目与周期以加载自动填充信息。';
         // 切换项目时同步刷新历史工单
         loadHistory(pid || null);

@@ -106,6 +106,9 @@
                 <div class="group-title" style="margin-bottom: 0;">
                     <span>需要精细化分割的病害图像</span>
                 </div>
+                <div style="margin:0.35rem 0 0.75rem; font-size:0.86rem; color:rgba(255,255,255,0.68);">
+                    注：最高置信度&gt;0.9则认为该图像为含病害图像
+                </div>
                 <div class="table-wrapper">
                     <table>
                         <thead>
@@ -115,7 +118,7 @@
                                 <th>病害类别</th>
                                 <th>几何参数</th>
                                 <th>风险等级</th>
-                                <th>分割状态</th>
+                                <th>备注</th>
                             </tr>
                         </thead>
                         <tbody id="resultTableBody">

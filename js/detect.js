@@ -147,7 +147,55 @@ async function loadCycleResults(cycleId) {
     try {
         const r = await fetch(`${API_BASE}/detection-results?cycle_id=${cycleId}`);
         const rows = await r.json();
-        allResultRows = Array.isArray(rows) ? rows : [];
+        const list = Array.isArray(rows) ? rows : [];
+
+        // 一张图片一行：按文件名分组，并把 defect_counts 聚合到同一行
+        const grouped = new Map();
+
+        function normalizeCounts(raw) {
+            if (!raw) return {};
+            if (typeof raw === 'object') return { ...raw };
+            if (typeof raw === 'string') {
+                try {
+                    const parsed = JSON.parse(raw.replace(/'/g, '"'));
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                        return { ...parsed };
+                    }
+                } catch (_) { /* ignore */ }
+            }
+            return {};
+        }
+
+        list.forEach((item) => {
+            const name = item?.filename || '';
+            const key = name || String(item.id || '');
+            if (!key) return;
+
+            const counts = normalizeCounts(item.defect_counts);
+            const maxConf = Number(item.max_confidence ?? item.confidence ?? 0);
+
+            if (!grouped.has(key)) {
+                const base = { ...item };
+                base.filename = name || item.filename || '';
+                base.defect_counts = { ...counts };
+                base.max_confidence = Number.isFinite(maxConf) ? maxConf : 0;
+                grouped.set(key, base);
+            } else {
+                const acc = grouped.get(key);
+                const accCounts = acc.defect_counts || {};
+                Object.entries(counts).forEach(([k, v]) => {
+                    const num = Number(v);
+                    if (!Number.isFinite(num)) return;
+                    accCounts[k] = (accCounts[k] || 0) + num;
+                });
+                acc.defect_counts = accCounts;
+                if (Number.isFinite(maxConf) && maxConf > acc.max_confidence) {
+                    acc.max_confidence = maxConf;
+                }
+            }
+        });
+
+        allResultRows = Array.from(grouped.values());
         renderResultTable(allResultRows);
     } catch (e) { console.error('加载列表失败', e); }
 }
