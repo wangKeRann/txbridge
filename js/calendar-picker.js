@@ -121,9 +121,15 @@ function createDateDropdown(container, options = {}) {
     input.value = value;
     input.dataset.value = value;
     input.className = 'date-dropdown-input';
-    input.onfocus = input.onclick = (e) => {
+    input.onclick = (e) => {
         e.preventDefault();
         showDropdown(input);
+    };
+    input.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            showDropdown(input);
+        }
     };
     container.appendChild(input);
 

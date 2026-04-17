@@ -39,6 +39,15 @@
                     <span id="historySubtitle" style="color: rgba(255,255,255,0.6); font-size: 0.85rem;">加载中...</span>
                 </div>
                 <div id="historyFilters" style="display:flex; gap:0.75rem; align-items:center; margin-top:0.9rem; flex-wrap:wrap;">
+                    <select class="custom-select" id="filterViewMode" style="width: 240px; padding-top:0.55rem; padding-bottom:0.55rem;">
+                        <option value="fast">结果类型：快速识别</option>
+                        <option value="precise">结果类型：精准定位</option>
+                    </select>
+                    <select class="custom-select" id="filterFastHighConf" style="width: 220px; padding-top:0.55rem; padding-bottom:0.55rem;">
+                        <option value="all">快速识别：全部图像</option>
+                        <option value="high">快速识别：含高置信度病害</option>
+                        <option value="normal">快速识别：不含高置信度病害</option>
+                    </select>
                     <select class="custom-select" id="filterReview" style="width: 190px; padding-top:0.55rem; padding-bottom:0.55rem;">
                         <option value="all">复检：全部</option>
                         <option value="unreviewed">未复检（待复检）</option>

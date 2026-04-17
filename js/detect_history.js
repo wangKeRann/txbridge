@@ -6,6 +6,8 @@
     const subtitleEl = document.getElementById('historySubtitle');
     const originalEl = document.getElementById('historyOriginalPlaceholder');
     const resultEl = document.getElementById('historyResultPlaceholder');
+    const filterViewModeEl = document.getElementById('filterViewMode');
+    const filterFastHighConfEl = document.getElementById('filterFastHighConf');
     const filterReviewEl = document.getElementById('filterReview');
     const filterSeverityEl = document.getElementById('filterSeverity');
     const clearFiltersBtn = document.getElementById('btnClearFilters');
@@ -48,7 +50,7 @@
     }
 
     function getDefectTypeText(item) {
-        const direct = item?.defect_type ?? item?.defectType ?? item?.type ?? item?.name;
+        const direct = item?.disease_type ?? item?.defect_type ?? item?.disease_name ?? item?.class ?? item?.defectType ?? item?.type ?? item?.name;
         if (direct) return String(direct);
 
         const counts = parseDefectCounts(item?.defect_counts ?? item?.defects);
@@ -66,7 +68,72 @@
     }
 
     function getResultImagePath(item) {
+        if (item?.segment_path) return item.segment_path;
         return item?.result_path ?? item?.result_url ?? '';
+    }
+
+    function parseDetectionItems(raw) {
+        if (!raw) return [];
+        if (Array.isArray(raw)) return raw;
+        if (typeof raw !== 'string') return [];
+        try {
+            const arr = JSON.parse(raw);
+            return Array.isArray(arr) ? arr : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function pickSegmentPath(item) {
+        const raw = item?.segment_paths;
+        if (!raw) return '';
+        if (Array.isArray(raw)) {
+            return raw[0] || '';
+        }
+        if (typeof raw === 'string') {
+            try {
+                const arr = JSON.parse(raw);
+                if (Array.isArray(arr) && arr.length) return arr[0];
+            } catch (_) { /* ignore */ }
+            return '';
+        }
+        return '';
+    }
+
+    function toPreciseRows(sourceItems) {
+        const rows = [];
+        (sourceItems || []).forEach((item) => {
+            // 精准定位仅展示二次处理后的数据，避免混入快速识别结果
+            const isSecondary = Number(item?.is_secondary_processed) === 1 || Number(item?.op) === 1;
+            if (!isSecondary) return;
+
+            const detections = parseDetectionItems(item?.detection_items);
+            if (!detections.length) return;
+            const fallbackSegmentPath = pickSegmentPath(item);
+            detections.forEach((det, detIdx) => {
+                const geometryText = det?.geometry_text
+                    || (det?.geometry_params ? JSON.stringify(det.geometry_params) : '')
+                    || (det?.geometry ? JSON.stringify(det.geometry) : '')
+                    || item?.geometry_text
+                    || item?.geom_params
+                    || '-';
+                const detSegPath = det?.single_image_path || fallbackSegmentPath || '';
+                rows.push({
+                    ...item,
+                    __rowMode: 'precise',
+                    __sourceId: item?.id,
+                    __detIdx: detIdx,
+                    defect_type: det?.disease_type || item?.defect_type || '-',
+                    confidence: det?.confidence ?? item?.confidence ?? item?.max_confidence,
+                    severity: det?.risk_level || det?.severity || item?.severity || '',
+                    geom_params: geometryText,
+                    geometry_text: geometryText,
+                    geometry_params: det?.geometry_params || det?.geometry || null,
+                    segment_path: detSegPath
+                });
+            });
+        });
+        return rows;
     }
 
     /** 与 detect.js 保持一致：将相对路径补全为后端域名绝对地址。 */
@@ -247,10 +314,22 @@
     }
 
     function applyFilters() {
+        const viewMode = filterViewModeEl ? filterViewModeEl.value : 'fast';
+        const fastHighConf = filterFastHighConfEl ? filterFastHighConfEl.value : 'all';
         const reviewFilter = filterReviewEl ? filterReviewEl.value : 'all';
         const sevFilter = filterSeverityEl ? filterSeverityEl.value : 'all';
 
-        shownItems = (allItems || []).filter(item => {
+        const modeItems = viewMode === 'precise'
+            ? toPreciseRows(allItems)
+            : (allItems || []).map(item => ({ ...item, __rowMode: 'fast' }));
+
+        shownItems = modeItems.filter(item => {
+            if (viewMode === 'fast' && fastHighConf !== 'all') {
+                const hasHigh = Number(item?.has_high_conf) === 1;
+                if (fastHighConf === 'high' && !hasHigh) return false;
+                if (fastHighConf === 'normal' && hasHigh) return false;
+            }
+
             if (reviewFilter === 'unreviewed' && isReviewed(item)) return false;
             if (reviewFilter === 'reviewed' && !isReviewed(item)) return false;
 
@@ -263,8 +342,12 @@
             return true;
         });
 
+        if (filterFastHighConfEl) {
+            filterFastHighConfEl.style.display = viewMode === 'fast' ? '' : 'none';
+        }
+
         if (filterCountEl) {
-            filterCountEl.textContent = `显示 ${shownItems.length} / ${allItems.length}`;
+            filterCountEl.textContent = `显示 ${shownItems.length} / ${modeItems.length}`;
         }
 
         activeIndex = -1;
@@ -283,10 +366,14 @@
     }
 
     function bindFilterEvents() {
+        if (filterViewModeEl) filterViewModeEl.addEventListener('change', applyFilters);
+        if (filterFastHighConfEl) filterFastHighConfEl.addEventListener('change', applyFilters);
         if (filterReviewEl) filterReviewEl.addEventListener('change', applyFilters);
         if (filterSeverityEl) filterSeverityEl.addEventListener('change', applyFilters);
         if (clearFiltersBtn) {
             clearFiltersBtn.addEventListener('click', () => {
+                if (filterViewModeEl) filterViewModeEl.value = 'fast';
+                if (filterFastHighConfEl) filterFastHighConfEl.value = 'all';
                 if (filterReviewEl) filterReviewEl.value = 'all';
                 if (filterSeverityEl) filterSeverityEl.value = 'all';
                 applyFilters();

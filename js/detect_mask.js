@@ -3,6 +3,7 @@ const API_BASE = window.API_BASE;
 
 let projectsData = [];
 let allResultRows = [];      // 所有的重点病害记录
+let rawImageRows = [];       // 图片级记录：用于“待分割任务队列”
 let pendingTaskCount = 0;    // 待处理的数量
 let isProcessing = false;    // 是否正在后台处理
 let pollTimer = null;        // 轮询定时器
@@ -62,6 +63,27 @@ function parseSegmentPaths(raw) {
     return [];
 }
 
+function parseDetectionItems(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string') {
+        const s = raw.trim();
+        if (!s) return [];
+        try {
+            const parsed = JSON.parse(s);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            try {
+                const parsed = JSON.parse(s.replace(/'/g, '"'));
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_) {
+                return [];
+            }
+        }
+    }
+    return [];
+}
+
 function formatGeometryText(row) {
     const text = String(row?.geometry_text || '').trim();
     if (text) return text;
@@ -95,12 +117,47 @@ function isAwaitingSegmentation(r) {
 }
 
 function getFinalResultPath(record) {
+    // 病害级（展开后）：每条记录可直接带 segment_path（单病害图）
+    if (record && record.segment_path) return record.segment_path;
+
     if (Number(record.is_secondary_processed) === 1 && record.segment_paths) {
         const segPaths = parseSegmentPaths(record.segment_paths);
         if (segPaths.length > 0) return segPaths[0];
     }
     if (record.op === 1 || record.op === '1') return record.result_path;
     return null;
+}
+
+function toDefectRows(sourceRows) {
+    const out = [];
+    (sourceRows || []).forEach((item) => {
+        // 仅展示二次分割完成的病害明细（精准定位语义）
+        const isSecondary = Number(item?.is_secondary_processed) === 1 || Number(item?.op) === 1;
+        if (!isSecondary) return;
+
+        const dets = parseDetectionItems(item?.detection_items);
+        if (!dets.length) return;
+
+        const fallbackSeg = parseSegmentPaths(item?.segment_paths)?.[0] || '';
+        dets.forEach((det, detIdx) => {
+            const seg = det?.single_image_path || fallbackSeg || '';
+            out.push({
+                ...item,
+                __rowMode: 'defect',
+                __sourceId: item?.id,
+                __detIdx: detIdx,
+                // 兼容你 8002 的字段命名
+                disease_type: det?.disease_type || item?.defect_type || item?.disease_type || '未知',
+                disease_name: det?.disease_name || det?.disease_type || item?.defect_type || item?.disease_type || '未知',
+                risk_level: det?.risk_level || det?.severity || item?.severity || '',
+                confidence: det?.confidence ?? item?.confidence ?? item?.max_confidence,
+                geometry_text: det?.geometry_text || '',
+                geometry_params: det?.geometry_params || det?.geometry || null,
+                segment_path: seg
+            });
+        });
+    });
+    return out;
 }
 
 /**
@@ -197,16 +254,14 @@ async function loadCycleResults(cycleId) {
     try {
         const r = await fetch(`${API_BASE}/detection-results?cycle_id=${cycleId}`);
         const rows = await r.json();
-        
-        // 【核心修正】过滤：只保留“高危的” 或 “已二次分割的” 或 “原本就是直接传op=1分割的”
-        allResultRows = (Array.isArray(rows) ? rows : []).filter(row => 
+
+        const rawList = (Array.isArray(rows) ? rows : []).filter(row =>
             Number(row.has_high_conf) === 1 || Number(row.is_secondary_processed) === 1 || Number(row.op) === 1
         );
-        
-        // 【核心修正】计算待处理：
-        // - 逻辑上：只要是高危且没被分割过的，就是待办（isAwaitingSegmentation）
-        // - 数量上：按照“图片张数”统计，按 filename 去重，而不是按病害记录行数
-        const awaiting = allResultRows.filter(isAwaitingSegmentation);
+        rawImageRows = rawList;
+
+        // 待处理任务仍然按“图片张数”统计（不受病害展开影响）
+        const awaiting = rawList.filter(isAwaitingSegmentation);
         const nameSet = new Set();
         awaiting.forEach(row => {
             const name = row?.filename || '';
@@ -235,6 +290,8 @@ async function loadCycleResults(cycleId) {
             startBtn.innerText = "暂无任务";
         }
 
+        // 表格按“病害一行”展示：仅展示已二次分割完成的明细
+        allResultRows = toDefectRows(rawList);
         renderResultTable(allResultRows);
 
     } catch (e) { 
@@ -245,7 +302,7 @@ async function loadCycleResults(cycleId) {
 // 触发前端任务队列：依次进行深度分割
 startBtn.addEventListener('click', async () => {
     // 重新获取一遍待处理列表
-    const awaiting = allResultRows.filter(isAwaitingSegmentation);
+    const awaiting = rawImageRows.filter(isAwaitingSegmentation);
     if (awaiting.length === 0) return;
     
     try {
@@ -267,8 +324,7 @@ startBtn.addEventListener('click', async () => {
             if (batchProgressName) batchProgressName.textContent = record.filename || '未知文件';
             
             // 2. 自动滚动并预览当前正在处理的图片
-            const rowIdx = allResultRows.findIndex(r => r.id === record.id);
-            if (rowIdx >= 0) showRecordPreview(record, rowIdx, 'always');
+            showRecordPreview(record, -1, 'always');
 
             try {
                 // 3. 发起明确的单条分割请求
@@ -287,10 +343,8 @@ startBtn.addEventListener('click', async () => {
                 record.is_secondary_processed = 1;
                 
                 // 5. 局部刷新表格和视图
-                renderResultTable(allResultRows);
-                if (rowIdx >= 0) {
-                    showRecordPreview(record, rowIdx, 'always'); // 更新为显示分割后的图
-                }
+                await loadCycleResults(cycleSelect.value);
+                showRecordPreview(record, -1, 'always'); // 更新为显示分割后的图（优先单图/全景）
 
             } catch (err) {
                 console.error(`记录 ID ${record.id} 分割失败:`, err);
