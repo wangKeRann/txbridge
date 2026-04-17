@@ -25,6 +25,9 @@ const batchProgressWrap = document.getElementById('batchProgressWrap');
 const batchProgressText = document.getElementById('batchProgressText');
 const batchProgressBar = document.getElementById('batchProgressBar');
 const streamUrlInput = document.getElementById('streamUrlInput');
+const modeSwitchNav = document.querySelector('.page-switch');
+const modeLinkFast = modeSwitchNav ? modeSwitchNav.querySelector('a[href*="detect.html"]') : null;
+const modeLinkPrecise = modeSwitchNav ? modeSwitchNav.querySelector('a[href*="detect_mask.html"]') : null;
 
 // ==========================================
 // 1. WebSocket 视频流处理 (核心升级)
@@ -82,6 +85,15 @@ function formatCycleLabel(cycle) {
 
 function getFileTypeFromUI() {
     return document.querySelector('input[name="fileType"]:checked')?.value || 'single';
+}
+
+function updateModeSwitchLinks() {
+    if (!modeLinkFast && !modeLinkPrecise) return;
+    const pid = String(projectSelect?.value || '').trim();
+    const cid = String(cycleSelect?.value || '').trim();
+    const qs = (pid && cid) ? `?project_id=${encodeURIComponent(pid)}&cycle_id=${encodeURIComponent(cid)}` : '';
+    if (modeLinkFast) modeLinkFast.href = `./detect.html${qs}`;
+    if (modeLinkPrecise) modeLinkPrecise.href = `./detect_mask.html${qs}`;
 }
 
 function setControlsDisabled(disabled) {
@@ -329,6 +341,23 @@ async function init() {
         projectsData = await r.json();
         projectSelect.innerHTML = '<option value="">请选择项目</option>' + 
             projectsData.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
+        // 支持从 URL 自动回填 project/cycle，避免切换页面重复选择
+        const params = new URLSearchParams(location.search);
+        const pid = params.get('project_id');
+        const cid = params.get('cycle_id');
+        if (pid) {
+            projectSelect.value = pid;
+            const p = projectsData.find(x => String(x.id) === String(pid));
+            cycleSelect.innerHTML = '<option value="">请选择周期</option>' +
+                (p?.cycles || []).map(c => `<option value="${c.id}">${formatCycleLabel(c)}</option>`).join('');
+            cycleSelect.disabled = !p;
+            if (cid) {
+                cycleSelect.value = cid;
+                if (cycleSelect.value) loadCycleResults(cycleSelect.value);
+            }
+        }
+        updateModeSwitchLinks();
     } catch (e) { showToast('后端连接失败', { type: 'error' }); }
 }
 
@@ -337,9 +366,13 @@ projectSelect.addEventListener('change', () => {
     cycleSelect.innerHTML = '<option value="">请选择周期</option>' + 
         (p?.cycles || []).map(c => `<option value="${c.id}">${formatCycleLabel(c)}</option>`).join('');
     cycleSelect.disabled = !p;
+    updateModeSwitchLinks();
 });
 
-cycleSelect.addEventListener('change', () => { if(cycleSelect.value) loadCycleResults(cycleSelect.value); });
+cycleSelect.addEventListener('change', () => { 
+    updateModeSwitchLinks();
+    if(cycleSelect.value) loadCycleResults(cycleSelect.value); 
+});
 
 document.querySelectorAll('input[name="fileType"]').forEach(el => el.addEventListener('change', updatePickButtonText));
 btnPickInput.addEventListener('click', () => getFileTypeFromUI() === 'folder' ? folderInput.click() : fileInput.click());

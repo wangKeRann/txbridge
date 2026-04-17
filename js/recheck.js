@@ -16,6 +16,8 @@ const afterPlaceholder = document.getElementById('afterPlaceholder');
 const thumbList = document.getElementById('thumbList');
 const btnConfirmHigh = document.getElementById('btnConfirmHigh');
 const btnConfirmMisjudge = document.getElementById('btnConfirmMisjudge');
+const btnAdjustLevel = document.getElementById('btnAdjustLevel');
+const manualLevelSelect = document.getElementById('manualLevelSelect');
 const highRiskTableBody = document.getElementById('highRiskTableBody');
 const btnCreateWorkOrder = document.getElementById('btnCreateWorkOrder');
 const selectedCountText = document.getElementById('selectedCountText');
@@ -80,7 +82,15 @@ function parseSegmentPaths(raw) {
 }
 
 function getResultImagePath(item) {
-    // 1) 优先使用二次分割生成的专属病害图
+    // 0) 精准定位病害级：优先单病害图路径
+    if (item?.segment_path) {
+        return normalizeApiUploadPath(item.segment_path, 'results_segment');
+    }
+    if (item?.single_image_path) {
+        return normalizeApiUploadPath(item.single_image_path, 'results_segment');
+    }
+
+    // 1) 优先使用二次分割生成的专属病害图（图片级 fallback）
     if (item?.segment_paths) {
         const segPaths = parseSegmentPaths(item.segment_paths);
         if (segPaths.length > 0) {
@@ -113,7 +123,7 @@ function parseDefectCounts(raw) {
 }
 
 function getDefectTypeText(item) {
-    const direct = item?.defect_type ?? item?.defectType ?? item?.type ?? item?.name;
+    const direct = item?.disease_type ?? item?.disease_name ?? item?.class ?? item?.defect_type ?? item?.defectType ?? item?.type ?? item?.name;
     if (direct !== undefined && direct !== null && String(direct).trim() !== '') return String(direct);
 
     // 1) 缺陷列表（1条记录可能返回 defects: [{defect_type,...}, ...]）
@@ -143,14 +153,16 @@ function getDefectTypeText(item) {
 }
 
 function getGeometryText(item) {
-    const direct = String(item?.geometry_text ?? item?.geometryText ?? '').trim();
+    const direct = String(item?.geometry_text ?? item?.geometryText ?? item?.geom_text ?? '').trim();
     if (direct) return direct;
 
-    let gp = item?.geometry_params ?? item?.geometryParams;
+    let gp = item?.geometry_params ?? item?.geometryParams ?? item?.geom_params;
     if (typeof gp === 'string') {
         const s = gp.trim();
         if (!s) return '-';
-        try { gp = JSON.parse(s); } catch (_) { return '-'; }
+        // 兼容后端直接返回 "长:0.15m; 宽:14.3mm" 这种文本
+        if (!s.startsWith('{') && !s.startsWith('[')) return s;
+        try { gp = JSON.parse(s); } catch (_) { return s; }
     }
     if (!gp || typeof gp !== 'object') return '-';
 
@@ -164,7 +176,36 @@ function getGeometryText(item) {
     }
     const areaM2 = Number(gp.area_m2);
     if (Number.isFinite(areaM2)) return `面积:${areaM2.toFixed(4)}m²`;
+
+    // 兼容 bbox/polygon 等结构化字段，避免直接显示 "-"
+    if (Array.isArray(gp.bbox) && gp.bbox.length) return `bbox:${gp.bbox.join(',')}`;
+    if (Array.isArray(gp.polygon) && gp.polygon.length) return `polygon:${gp.polygon.length}点`;
     return '-';
+}
+
+function getRiskText(item) {
+    return String(item?.risk_level ?? item?.riskLevel ?? item?.severity ?? '-').trim() || '-';
+}
+
+function getDefectDisplayName(item) {
+    // 优先病害编号+类型（例如：1裂缝）
+    const diseaseName = String(item?.disease_name ?? '').trim();
+    if (diseaseName) return diseaseName;
+    return getDefectTypeText(item);
+}
+
+function getConfidenceText(item) {
+    const raw = item?.confidence ?? item?.max_confidence ?? item?.score ?? item?.probability;
+    if (raw === undefined || raw === null || String(raw).trim() === '') return '-';
+    const n = Number(raw);
+    return Number.isFinite(n) ? n.toFixed(2) : String(raw);
+}
+
+function getDefectDisplayText(item) {
+    const name = getDefectDisplayName(item);
+    const conf = getConfidenceText(item);
+    if (conf && conf !== '-') return `${name}（${conf}）`;
+    return name;
 }
 
 function isHighRisk(item) {
@@ -177,6 +218,66 @@ function isHighRisk(item) {
     if (lv.includes('严重') || /high/i.test(lv)) return true;
     if (lv === '3') return true;
     return false;
+}
+
+function getDefectReviewStatus(item) {
+    // 仅使用病害级状态，禁止回退图片级 review_status（否则会出现“连片确认”）
+    const v = item?.defect_review_status ?? item?.defectReviewStatus;
+    if (v === 1 || v === '1') return 1;
+    if (v === 2 || v === '2') return 2;
+    return 0;
+}
+
+function getModelLevel(item) {
+    return String(item?.risk_level ?? item?.riskLevel ?? item?.severity ?? '-').trim() || '-';
+}
+
+function getReviewAction(item) {
+    const action = String(item?.review_action ?? '').trim();
+    if (action) return action;
+    // 兼容旧数据：仅有 review_status 时给出推断
+    const rs = getDefectReviewStatus(item);
+    if (rs === 1) return 'pass';
+    if (rs === 2) return 'abnormal';
+    return '';
+}
+
+function getManualLevel(item) {
+    const action = getReviewAction(item);
+    const modelLevel = getModelLevel(item);
+    const manualLevel = String(item?.manual_level ?? '').trim();
+    if (action === 'override') return manualLevel || '-';
+    if (action === 'pass') return modelLevel;
+    if (action === 'abnormal') return '未定';
+    return '-';
+}
+
+function getFinalLevel(item) {
+    const action = getReviewAction(item);
+    const modelLevel = getModelLevel(item);
+    const manualLevel = String(item?.manual_level ?? '').trim();
+    if (action === 'override') return manualLevel || '未定';
+    if (action === 'pass') return modelLevel;
+    if (action === 'abnormal') return '未定';
+    // 兼容历史数据
+    return modelLevel || '未定';
+}
+
+function getParamStatus(item) {
+    const action = getReviewAction(item);
+    if (action === 'pass') return '有效';
+    if (action === 'override') return '参考';
+    if (action === 'abnormal') return '无效';
+    return '-';
+}
+
+function getDispositionByFinalLevel(finalLevel) {
+    const lv = String(finalLevel || '').trim();
+    if (!lv || lv === '-' || lv === '未定') return '派单：现场核查';
+    if (lv.includes('轻微')) return '观察记录';
+    if (lv.includes('中等')) return '派单：常规养护';
+    if (lv.includes('高危') || lv.includes('高')) return '派单：紧急维修';
+    return '派单：现场核查';
 }
 
 // 防止表单提交导致整页刷新
@@ -196,7 +297,7 @@ function resetViewer(message) {
         thumbList.innerHTML = `<div class="thumb-empty">${msg}</div>`;
     }
     if (highRiskTableBody) {
-        highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">${msg}</td></tr>`;
+        highRiskTableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">${msg}</td></tr>`;
     }
 }
 
@@ -242,18 +343,23 @@ function renderThumbnails() {
     pendingItems.forEach((item, idx) => {
         const relUrl = getResultImagePath(item) || getRawImagePath(item);
         const imgUrl = toAbsUrl(relUrl);
-        const name = getDefectTypeText(item);
+        const fileName = String(item?.filename || '-');
+        const defectName = getDefectDisplayText(item);
         const geom = getGeometryText(item);
+        const riskText = getRiskText(item);
         const div = document.createElement('div');
         div.className = 'thumb-item' + (idx === currentIndex ? ' active' : '');
         div.innerHTML = `
             <div class="thumb-image">
-                ${imgUrl ? `<img src="${imgUrl}" alt="${name}">` : '<span class="thumb-name">无图像</span>'}
+                ${imgUrl ? `<img src="${imgUrl}" alt="${defectName}">` : '<span class="thumb-name">无图像</span>'}
             </div>
             <div class="thumb-info">
-                <div class="thumb-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
-                <div class="thumb-geom" title="${escapeHtml(geom)}" style="font-size:0.8rem;color:rgba(226,232,240,0.7);margin-top:2px;">
-                    ${escapeHtml(geom)}
+                <div class="thumb-name" title="${escapeHtml(fileName)}">${escapeHtml(fileName)}</div>
+                <div class="thumb-defect" title="${escapeHtml(defectName)}" style="font-size:0.82rem;color:rgba(226,232,240,0.9);margin-top:2px;">
+                    ${escapeHtml(defectName)}
+                </div>
+                <div class="thumb-geom" title="${escapeHtml(`${geom} · ${riskText}`)}" style="font-size:0.8rem;color:rgba(226,232,240,0.7);margin-top:2px;">
+                    ${escapeHtml(`${geom} · ${riskText}`)}
                 </div>
             </div>
         `;
@@ -271,13 +377,34 @@ async function loadReviewLists(cycleId) {
         return;
     }
     try {
-        const res = await fetch(API_BASE + '/detection-results?cycle_id=' + cycleId);
+        const res = await fetch(API_BASE + '/detection-results?cycle_id=' + cycleId + '&view_mode=precise');
         const allRows = await res.json();
         const rows = Array.isArray(allRows) ? allRows : [];
 
-        // review_status: 0=待复检, 1=确认为高危, 2=模型误判
-        pendingItems = rows.filter((row) => Number(row?.review_status) === 0 && isHighRisk(row));
-        highRiskItems = rows.filter((row) => Number(row?.review_status) === 1 && isHighRisk(row));
+        const isPendingReview = (row) => getDefectReviewStatus(row) === 0;
+        const needsReview = (row) => Number(row?.needs_review) === 1;
+        const isManuallyReviewed = (row) => {
+            const action = String(row?.review_action ?? '').trim();
+            if (action) return true;
+            const rs = getDefectReviewStatus(row);
+            return rs === 1 || rs === 2;
+        };
+        const isUndispatched = (row) => {
+            return isUndispatchedDefect(row);
+        };
+
+        const projectId = getCurrentProjectId();
+        const undispatchedVirtualIdSet = await fetchUndispatchedVirtualIdSet(projectId, cycleId);
+
+        // 病害级：仅展示 8002 后判定“需复检且待复检”的对象
+        pendingItems = rows.filter((row) => needsReview(row) && isPendingReview(row));
+        // 右下角结果区：只要人工判断过就展示（不再仅限 pass/高危），
+        // 且已派单病害不再显示，避免重复派单与列表混淆。
+        highRiskItems = rows.filter((row) => (
+            isManuallyReviewed(row)
+            && isUndispatched(row)
+            && (undispatchedVirtualIdSet == null || undispatchedVirtualIdSet.has(String(buildVirtualId(row) || '')))
+        ));
 
         currentIndex = 0;
         renderThumbnails();
@@ -389,11 +516,11 @@ function getCurrentItem() {
     return pendingItems[currentIndex];
 }
 
-async function submitReviewStatus(ids, status) {
+async function submitReviewStatus(ids, status, extra = {}) {
     const r = await fetch(API_BASE + '/reviews/status', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids, status })
+        body: JSON.stringify({ ids, status, ...extra })
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -403,42 +530,125 @@ async function submitReviewStatus(ids, status) {
     return data;
 }
 
+function buildVirtualId(item) {
+    if (item?.virtual_id) return String(item.virtual_id);
+    // precise 模式常见字段：source_result_id + defect_index(1-based)
+    const sid = item?.source_result_id;
+    const dIdx = Number(item?.defect_index);
+    if (sid != null && Number.isFinite(dIdx) && dIdx >= 1) {
+        return `${sid}_${dIdx - 1}`;
+    }
+    return null;
+}
+
+function parseJsonMaybe(raw) {
+    if (raw == null) return null;
+    if (Array.isArray(raw) || (typeof raw === 'object' && raw !== null)) return raw;
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s) return null;
+    try {
+        return JSON.parse(s);
+    } catch (_) {
+        return null;
+    }
+}
+
+function getDefectOrderId(item) {
+    const isEmpty = (v) => v == null || String(v).trim() === '' || String(v).toLowerCase() === 'null';
+    const direct = item?.defect_work_order_id;
+    if (!isEmpty(direct)) return direct;
+
+    const vid = buildVirtualId(item);
+    if (!vid || !String(vid).includes('_')) return null;
+    const idx = Number(String(vid).split('_').pop());
+    if (!Number.isFinite(idx)) return null;
+
+    const detItems = parseJsonMaybe(item?.detection_items);
+    if (!Array.isArray(detItems) || idx < 0 || idx >= detItems.length) return null;
+    const det = detItems[idx];
+    if (!det || typeof det !== 'object') return null;
+    const nested = det?.work_order_id;
+    return isEmpty(nested) ? null : nested;
+}
+
+function isUndispatchedDefect(item) {
+    const isEmpty = (v) => v == null || String(v).trim() === '' || String(v).toLowerCase() === 'null';
+    const defectOrderId = getDefectOrderId(item);
+    const imageOrderId = item?.work_order_id;
+    return isEmpty(defectOrderId) && isEmpty(imageOrderId);
+}
+
+async function fetchUndispatchedVirtualIdSet(projectId, cycleId) {
+    if (!projectId || !cycleId) return null;
+    try {
+        const r = await fetch(API_BASE + `/work-orders/candidates?project_id=${projectId}&cycle_id=${cycleId}`);
+        const data = await r.json().catch(() => []);
+        if (!r.ok || !Array.isArray(data)) return null;
+        const set = new Set();
+        data.forEach((item) => {
+            const vid = buildVirtualId(item);
+            if (vid) set.add(String(vid));
+        });
+        return set;
+    } catch (_) {
+        return null;
+    }
+}
+
+function getReviewTargetId(item) {
+    // 复检提交只允许病害级 ID，避免误用图片级 ID 造成连带更新
+    return buildVirtualId(item);
+}
+
 function renderHighRiskTable() {
     if (!highRiskTableBody) return;
     const cycleId = getCurrentCycleId();
     if (!cycleId) {
-        highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td></tr>`;
+        highRiskTableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td></tr>`;
         updateSelectedCount();
         return;
     }
-    // 仅展示“已确认为高危 + 尚未派单”的病害，派过单的不再出现在派单列表里
-    // 支持后端的虚拟标识：defect_work_order_id（缺陷级别派单）或 work_order_id（图片级别派单）
+    // 仅展示“已人工复检 + 尚未派单”的病害，派过单的不再出现在派单列表里
+    // 支持后端字段：defect_work_order_id（病害级）/ work_order_id（图片级）
+    const isUndispatched = (item) => {
+        return isUndispatchedDefect(item);
+    };
     const visible = (highRiskItems || [])
         .filter(Boolean)
-        .filter(item => (item?.defect_work_order_id == null && item?.work_order_id == null));
+        .filter(item => isUndispatched(item));
     if (visible.length === 0) {
-        highRiskTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无可派发的高危病害记录</td></tr>`;
+        highRiskTableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">当前周期暂无可派发的高危病害记录</td></tr>`;
         updateSelectedCount();
         return;
     }
     highRiskTableBody.innerHTML = visible.map((item, idx) => {
         const relUrl = getResultImagePath(item) || getRawImagePath(item);
         const imgUrl = toAbsUrl(relUrl);
-        const riskText = escapeHtml(item.risk_level || item.riskLevel || item.severity || '-');
+        const modelLevel = getModelLevel(item);
+        const manualLevel = getManualLevel(item);
+        const finalLevel = getFinalLevel(item);
+        const paramStatus = getParamStatus(item);
+        const suggestion = getDispositionByFinalLevel(finalLevel);
+        const riskText = escapeHtml(modelLevel);
         const geometryText = escapeHtml(getGeometryText(item));
-        const dispatched = item?.defect_work_order_id != null || item?.work_order_id != null;
-        const checkboxId = item?.virtual_id || item?.id;
+        const dispatched = !isUndispatchedDefect(item);
+        const checkboxId = buildVirtualId(item);
         return `
             <tr>
                 <td>${idx + 1}</td>
                 <td>${imgUrl ? `<img src="${imgUrl}" alt="">` : '<span style="opacity:0.6;">无图</span>'}</td>
-                <td><span style="color:#f38ba8;">${escapeHtml(getDefectTypeText(item))}</span></td>
+                <td><span style="color:#f38ba8;">${escapeHtml(getDefectDisplayText(item))}</span></td>
                 <td>${geometryText}</td>
                 <td>${riskText}</td>
+                <td>${escapeHtml(manualLevel)}</td>
+                <td>${escapeHtml(finalLevel)}</td>
+                <td>${escapeHtml(paramStatus)}</td>
+                <td>${escapeHtml(suggestion)}</td>
                 <td>
                     <label class="dispatch-select">
-                        <input type="checkbox" class="hr-check" data-id="${checkboxId}" ${dispatched ? 'disabled' : ''} />
-                        <span>${dispatched ? '已派单' : '选择派单'}</span>
+                        <input type="checkbox" class="hr-check" data-id="${checkboxId || ''}" ${(dispatched || !checkboxId) ? 'disabled' : ''} />
+                        <span>${dispatched ? '已派单' : (checkboxId ? '选择派单' : '缺少病害ID')}</span>
                     </label>
                 </td>
             </tr>
@@ -450,7 +660,7 @@ function renderHighRiskTable() {
 function updateSelectedCount() {
     const checks = document.querySelectorAll('.hr-check:checked');
     const n = checks.length;
-    if (selectedCountText) selectedCountText.textContent = `已选中 ${n} 项高危病害，准备派单`;
+    if (selectedCountText) selectedCountText.textContent = `已选中 ${n} 项病害，准备派单`;
     if (btnCreateWorkOrder) {
         btnCreateWorkOrder.disabled = n === 0;
     }
@@ -465,6 +675,8 @@ document.addEventListener('change', (e) => {
 function setActionButtonsEnabled(enabled) {
     if (btnConfirmHigh) btnConfirmHigh.disabled = !enabled;
     if (btnConfirmMisjudge) btnConfirmMisjudge.disabled = !enabled;
+    if (btnAdjustLevel) btnAdjustLevel.disabled = !enabled;
+    if (manualLevelSelect) manualLevelSelect.disabled = !enabled;
 }
 
 if (btnConfirmHigh) {
@@ -477,7 +689,11 @@ if (btnConfirmHigh) {
         }
         setActionButtonsEnabled(false);
         try {
-            await submitReviewStatus([item.id], 1);
+            const targetId = getReviewTargetId(item);
+            if (!targetId) throw new Error('缺少复检目标ID，无法提交');
+            const modelLevel = String(item?.risk_level || item?.riskLevel || item?.severity || '').trim();
+            const review_action = (modelLevel === '高危') ? 'pass' : 'override';
+            await submitReviewStatus([targetId], 1, { review_action, manual_level: '高危' });
             showToast('已确认为高危病害', { type: 'success' });
             await loadReviewLists(cycleId);
         } catch (e) {
@@ -498,8 +714,43 @@ if (btnConfirmMisjudge) {
         }
         setActionButtonsEnabled(false);
         try {
-            await submitReviewStatus([item.id], 2);
-            showToast('已标记为模型误判', { type: 'success' });
+            const targetId = getReviewTargetId(item);
+            if (!targetId) throw new Error('缺少复检目标ID，无法提交');
+            await submitReviewStatus([targetId], 2, { review_action: 'abnormal' });
+            showToast('已标记为异常/误判', { type: 'success' });
+            await loadReviewLists(cycleId);
+        } catch (e) {
+            showToast(e.message || '提交失败', { type: 'error' });
+        } finally {
+            setActionButtonsEnabled(true);
+        }
+    });
+}
+
+if (btnAdjustLevel) {
+    btnAdjustLevel.addEventListener('click', async () => {
+        const cycleId = getCurrentCycleId();
+        const item = getCurrentItem();
+        if (!cycleId || !item) {
+            showToast('请先选择周期并选中一条待复检记录', { type: 'warning' });
+            return;
+        }
+        const level = String(manualLevelSelect?.value || '').trim();
+        if (!level) {
+            showToast('请先选择要调整到的等级', { type: 'warning' });
+            return;
+        }
+        const targetId = getReviewTargetId(item);
+        if (!targetId) {
+            showToast('缺少复检目标ID，无法提交', { type: 'error' });
+            return;
+        }
+        setActionButtonsEnabled(false);
+        try {
+            // 约定：调整为“高危”视为人工确认高危（可派单）；其他等级不派单，状态按“已复检”处理
+            const status = (level === '高危') ? 1 : 2;
+            await submitReviewStatus([targetId], status, { review_action: 'override', manual_level: level });
+            showToast(`已调整等级为：${level}`, { type: 'success' });
             await loadReviewLists(cycleId);
         } catch (e) {
             showToast(e.message || '提交失败', { type: 'error' });
@@ -520,6 +771,7 @@ if (btnCreateWorkOrder) {
         const checks = Array.from(document.querySelectorAll('.hr-check:checked'));
         // 注意：virtual_id 里可能包含 '_'，不能 parseInt，否则会被截断成 DB_ID
         const ids = checks.map(c => c.getAttribute('data-id')).filter(Boolean);
+        console.log('[recheck->work_orders] 本次勾选 ids =', ids);
         if (ids.length === 0) {
             showToast('请先勾选要生成工单的高危病害（未派单）', { type: 'warning' });
             return;

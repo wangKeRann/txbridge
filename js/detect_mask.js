@@ -20,6 +20,9 @@ const taskStatusTextEl = document.getElementById('taskStatusText');
 const batchProgressWrap = document.getElementById('batchProgressWrap');
 const batchProgressText = document.getElementById('batchProgressText');
 const batchProgressName = document.getElementById('batchProgressName');
+const modeSwitchNav = document.querySelector('.page-switch');
+const modeLinkFast = modeSwitchNav ? modeSwitchNav.querySelector('a[href*="detect.html"]') : null;
+const modeLinkPrecise = modeSwitchNav ? modeSwitchNav.querySelector('a[href*="detect_mask.html"]') : null;
 
 // 工具函数
 function toAbsUrl(maybeUrl) {
@@ -32,6 +35,15 @@ function toAbsUrl(maybeUrl) {
 
 function escapeHtml(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function updateModeSwitchLinks() {
+    if (!modeLinkFast && !modeLinkPrecise) return;
+    const pid = String(projectSelect?.value || '').trim();
+    const cid = String(cycleSelect?.value || '').trim();
+    const qs = (pid && cid) ? `?project_id=${encodeURIComponent(pid)}&cycle_id=${encodeURIComponent(cid)}` : '';
+    if (modeLinkFast) modeLinkFast.href = `./detect.html${qs}`;
+    if (modeLinkPrecise) modeLinkPrecise.href = `./detect_mask.html${qs}`;
 }
 
 function formatCycleLabel(cycle) {
@@ -111,7 +123,8 @@ function formatGeometryText(row) {
 
 /** 与表格「待分割」一致：高危、尚未二次分割、且非 op=1 直出结果 */
 function isAwaitingSegmentation(r) {
-    if (Number(r.has_high_conf) !== 1) return false;
+    const fastHigh = Number(r.fast_has_high_conf ?? r.has_high_conf);
+    if (fastHigh !== 1) return false;
     if (r.op === 1 || r.op === '1') return false;
     return Number(r.is_secondary_processed) !== 1;
 }
@@ -153,6 +166,10 @@ function toDefectRows(sourceRows) {
                 confidence: det?.confidence ?? item?.confidence ?? item?.max_confidence,
                 geometry_text: det?.geometry_text || '',
                 geometry_params: det?.geometry_params || det?.geometry || null,
+                needs_review: det?.needs_review ?? item?.needs_review ?? 0,
+                needs_review_reasons: det?.needs_review_reasons ?? item?.needs_review_reasons ?? [],
+                review_threshold_hit: det?.review_threshold_hit ?? null,
+                defect_high_risk: det?.defect_high_risk ?? (String(det?.risk_level || '').trim() === '高危' ? 1 : 0),
                 segment_path: seg
             });
         });
@@ -219,6 +236,35 @@ function renderResultTable(rows) {
         return;
     }
     
+    function buildRiskBadge(raw) {
+        const text = String(raw || '').trim();
+        if (!text || text === '-') return '-';
+        let cls = '';
+        if (text.includes('高')) cls = 'risk-badge risk-high';
+        else if (text.includes('中')) cls = 'risk-badge risk-med';
+        else if (text.includes('轻') || text.includes('低')) cls = 'risk-badge risk-low';
+        else cls = 'risk-badge';
+        return `<span class="${cls}"><span class="dot" aria-hidden="true"></span>${escapeHtml(text)}</span>`;
+    }
+
+    function buildReviewCell(r) {
+        const needs = Number(r?.needs_review) === 1;
+        const rs = r?.review_status;
+        const isReviewed = (rs === 1 || rs === '1' || rs === 2 || rs === '2');
+        const isPending = (rs === 0 || rs === '0' || rs == null || rs === '');
+
+        let text = '无需复检';
+        if (isReviewed) text = '已复检';
+        else if (needs && isPending) text = '待复检';
+
+        let reasons = r?.needs_review_reasons;
+        if (typeof reasons === 'string') {
+            try { reasons = JSON.parse(reasons); } catch (_) { reasons = []; }
+        }
+        const title = Array.isArray(reasons) && reasons.length ? reasons.join(', ') : '';
+        return `<span title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
+    }
+
     resultTableBody.innerHTML = rows.map((r, i) => {
         const diseaseName = String(r.disease_name || r.disease_type || '未知');
         const confNum = Number(r.confidence ?? r.max_confidence);
@@ -234,7 +280,7 @@ function renderResultTable(rows) {
         const riskLevel = isDone
             ? String(r.risk_level || r.severity || '未知')
             : '-';
-        const remarkText = String(r.remarks || '').trim();
+        const reviewCell = buildReviewCell(r);
 
         return `
             <tr data-idx="${i}" class="result-row">
@@ -242,8 +288,8 @@ function renderResultTable(rows) {
                 <td>${escapeHtml(r.filename || '-')}</td>
                 <td style="color:#f38ba8;">${escapeHtml(diseaseText)}</td>
                 <td>${escapeHtml(geometryText)}</td>
-                <td>${escapeHtml(riskLevel)}</td>
-                <td>${remarkText ? escapeHtml(remarkText) : '-'}</td>
+                <td>${buildRiskBadge(riskLevel)}</td>
+                <td>${reviewCell}</td>
             </tr>
         `;
     }).join('');
@@ -393,6 +439,23 @@ async function init() {
         projectsData = await r.json();
         projectSelect.innerHTML = '<option value="">请选择项目</option>' +
             projectsData.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+
+        // 支持从 URL 自动回填 project/cycle，避免切换页面重复选择
+        const params = new URLSearchParams(location.search);
+        const pid = params.get('project_id');
+        const cid = params.get('cycle_id');
+        if (pid) {
+            projectSelect.value = pid;
+            const p = projectsData.find(x => String(x.id) === String(pid));
+            cycleSelect.innerHTML = '<option value="">请选择周期</option>' +
+                (p?.cycles || []).map(c => `<option value="${c.id}">${formatCycleLabel(c)}</option>`).join('');
+            cycleSelect.disabled = !p;
+            if (cid) {
+                cycleSelect.value = cid;
+                if (cycleSelect.value) loadCycleResults(cycleSelect.value);
+            }
+        }
+        updateModeSwitchLinks();
     } catch (e) { showToast('后端连接失败', { type: 'error' }); }
 }
 
@@ -412,10 +475,12 @@ projectSelect.addEventListener('change', () => {
     isProcessing = false;
     lastAutoPreviewRowIdx = -1;
     renderResultTable([]);
+    updateModeSwitchLinks();
 });
 
 cycleSelect.addEventListener('change', () => {
     lastAutoPreviewRowIdx = -1;
+    updateModeSwitchLinks();
     if (cycleSelect.value) loadCycleResults(cycleSelect.value);
 });
 

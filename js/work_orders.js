@@ -18,6 +18,7 @@ let candidates = [];
 let preselectedIds = [];
 let deadlinePicker = null;
 let historyOrders = [];
+const WO_DEBUG = false;
 
 /** 图片/上传资源 URL：与 detect/detect_history 对齐，统一走后端域名，避免在本地静态预览时 404。 */
 function toAbsUrl(maybeUrl) {
@@ -61,6 +62,10 @@ function getRawImageUrl(item) {
 }
 
 function getResultImageUrl(item) {
+    // 病害级优先：精准定位单病害图
+    if (item?.single_image_path) {
+        return normalizeApiUploadPath(item.single_image_path, 'results_segment');
+    }
     // 优先使用二次分割产出的单病害图
     const segPaths = parseSegmentPaths(item?.segment_paths);
     if (segPaths.length > 0) {
@@ -170,6 +175,19 @@ function parseSelectedIds(raw) {
         .filter(Boolean);
 }
 
+function getDefectVirtualId(item) {
+    if (item?.virtual_id != null && String(item.virtual_id).trim() !== '') {
+        return String(item.virtual_id);
+    }
+    // 兼容后端未显式返回 virtual_id 的场景：用 source_result_id + defect_index 组装病害级 ID
+    const sid = item?.source_result_id ?? item?.id;
+    const dIdx = Number(item?.defect_index);
+    if (sid != null && Number.isFinite(dIdx) && dIdx >= 1) {
+        return `${sid}_${dIdx - 1}`;
+    }
+    return '';
+}
+
 function formatDateTimeToHour(val) {
     if (!val) return '-';
     const s = String(val);
@@ -242,14 +260,15 @@ function renderCandidates() {
     const set = new Set(preselectedIds.map(x => String(x)));
     candidateBody.innerHTML = candidates.map((item) => {
         const img = toAbsUrl(getResultImageUrl(item) || getRawImageUrl(item));
-        const checkboxId = item?.virtual_id || item?.id;
+        const checkboxId = getDefectVirtualId(item);
         const checked = set.has(String(checkboxId)) ? 'checked' : '';
+        const disabled = checkboxId ? '' : 'disabled';
         const defectType = getDefectTypeText(item);
         const geometryText = getGeometryText(item);
         const riskText = item?.risk_level ?? item?.riskLevel ?? item?.severity ?? '-';
         return `
             <tr>
-                <td><input type="checkbox" class="cand-check" data-id="${checkboxId}" ${checked}></td>
+                <td><input type="checkbox" class="cand-check" data-id="${checkboxId}" ${checked} ${disabled}></td>
                 <td>${img ? `<img src="${img}" style="width:70px;height:52px;object-fit:cover;border-radius:6px;">` : '<span style="opacity:0.6;">无图</span>'}</td>
                 <td><span style="color:#f38ba8;">${escapeHtml(defectType)}</span></td>
                 <td>${escapeHtml(geometryText)}</td>
@@ -269,7 +288,31 @@ async function loadCandidates(projectId, cycleId) {
             const msg = Array.isArray(data.detail) ? (data.detail[0]?.msg || '加载失败') : (data.detail || '加载失败');
             throw new Error(msg);
         }
-        candidates = Array.isArray(data) ? data : [];
+        const raw = Array.isArray(data) ? data : [];
+        let filtered = raw;
+        const rawIds = raw.map(item => getDefectVirtualId(item)).filter(Boolean);
+        // 从 recheck 跳转并带 selectedIds 时：仅按勾选 ID 展示，不叠加其它前端筛选
+        if (Array.isArray(preselectedIds) && preselectedIds.length > 0) {
+            const selectedSet = new Set(preselectedIds.map(x => String(x)));
+            filtered = filtered.filter(item => {
+                const candidateId = getDefectVirtualId(item);
+                return selectedSet.has(candidateId);
+            });
+        }
+        const filteredIds = filtered.map(item => getDefectVirtualId(item)).filter(Boolean);
+        const missingIds = (Array.isArray(preselectedIds) ? preselectedIds : [])
+            .map(x => String(x))
+            .filter(id => !filteredIds.includes(id));
+        if (WO_DEBUG) {
+            console.log(
+                `[work_orders][loadCandidates] 后端返回${raw.length}条 / 过滤后${filtered.length}条 / 缺失ID:`,
+                missingIds
+            );
+            console.log('[work_orders][loadCandidates] rawIds =', rawIds);
+            console.log('[work_orders][loadCandidates] filteredIds =', filteredIds);
+            console.log('[work_orders][loadCandidates] preselectedIds =', preselectedIds);
+        }
+        candidates = filtered;
         renderCandidates();
     } catch (e) {
         if (candidateBody) candidateBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#f38ba8;padding:2rem;">加载候选失败</td></tr>';
@@ -366,12 +409,12 @@ function openOrderDetail(orderId) {
                 const statusClass = repaired ? 'repaired' : 'pending';
                 const statusText = repaired ? '已修复' : '待修复';
                 const defectType = getDefectTypeText(d);
-                const rawUrl = toAbsUrl(getRawImageUrl(d));
+                const defectImgUrl = toAbsUrl(getResultImageUrl(d));
                 const repairPicUrl = toAbsUrl(getRepairPicUrl(d));
-                const beforeImg = rawUrl ? `<img src="${rawUrl}" alt="处理前">` : '<span class="wo-defect-pic-placeholder">无图</span>';
+                const beforeImg = defectImgUrl ? `<img src="${defectImgUrl}" alt="病害图">` : '<span class="wo-defect-pic-placeholder">无图</span>';
                 const afterImg = repairPicUrl ? `<img src="${repairPicUrl}" alt="处理后">` : '<span class="wo-defect-pic-placeholder">未上传修复图</span>';
                 const picsHtml = `
-                    <div class="wo-defect-pic-wrap"><span class="wo-defect-pic-label">处理前</span>${beforeImg}</div>
+                    <div class="wo-defect-pic-wrap"><span class="wo-defect-pic-label">病害图</span>${beforeImg}</div>
                     <div class="wo-defect-pic-wrap"><span class="wo-defect-pic-label">处理后</span>${afterImg}</div>
                 `;
                 const remark = escapeHtml(d.repair_remark || '—');
@@ -448,10 +491,23 @@ async function dispatchWorkOrder(projectId, cycleId) {
             throw new Error(msg);
         }
         showToast(`工单派发成功：${data.order_no || data.order_id || ''}`, { type: 'success' });
-        // 派发后刷新候选与历史工单
+        // 派发成功后：将本次已派发病害从当前候选列表中即时移除，避免再次显示
+        const dispatchedSet = new Set(defectIds.map(x => String(x)));
+        candidates = (Array.isArray(candidates) ? candidates : []).filter(item => {
+            const candidateId = getDefectVirtualId(item);
+            return !dispatchedSet.has(candidateId);
+        });
+        preselectedIds = (Array.isArray(preselectedIds) ? preselectedIds : []).filter(id => !dispatchedSet.has(String(id)));
+        renderCandidates();
+        // 清理 URL 里的 selectedIds，避免刷新页面后又回填旧选择
+        try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('selectedIds');
+            window.history.replaceState({}, '', url.toString());
+        } catch (_) {}
+
+        // 派发后刷新预填信息与历史工单
         await loadPrefill(projectId, cycleId);
-        preselectedIds = [];
-        await loadCandidates(projectId, cycleId);
         await loadHistory(projectId);
     } catch (e) {
         showToast(e.message || '派发失败', { type: 'error' });
@@ -477,6 +533,9 @@ async function init() {
     const urlProjectId = params.get('projectId');
     const urlCycleId = params.get('cycleId');
     preselectedIds = parseSelectedIds(params.get('selectedIds'));
+    if (WO_DEBUG) {
+        console.log('[work_orders][init] preselectedIds =', preselectedIds);
+    }
 
     try {
         const r = await fetch(API_BASE + '/projects-and-cycles');

@@ -77,21 +77,31 @@
             <section class="recheck-actions glass-panel">
                 <button type="button" class="btn-confirm-high" id="btnConfirmHigh">
                     <span class="btn-icon">⚠️</span>
-                    确认为高危病害
+                    核验通过
                     <span class="btn-shortcut">Space</span>
                 </button>
                 <button type="button" class="btn-misjudge" id="btnConfirmMisjudge">
                     <span class="btn-icon">✖️</span>
-                    模型误判
+                    异常/误判
                     <span class="btn-shortcut">Del</span>
                 </button>
+                <div style="display:flex; gap:0.6rem; align-items:center; margin-left:auto; flex-wrap:wrap;">
+                    <select class="custom-select" id="manualLevelSelect" style="width:160px; padding-top:0.55rem; padding-bottom:0.55rem;">
+                        <option value="轻微">调整为：轻微</option>
+                        <option value="中等">调整为：中等</option>
+                        <option value="高危">调整为：高危</option>
+                    </select>
+                    <button type="button" class="action-btn" id="btnAdjustLevel" style="width:auto; padding:0.65rem 0.9rem;">
+                        调整等级
+                    </button>
+                </div>
             </section>
 
             <section class="data-table-area glass-panel recheck-table-section">
                 <div class="recheck-table-header">
-                    <span class="group-title">已确认高危列表（可勾选生成工单）</span>
+                    <span class="group-title">人工复检结果（可勾选生成工单）</span>
                     <div class="recheck-dispatch-bar">
-                        <span id="selectedCountText">已选中 0 项高危病害，准备派单</span>
+                        <span id="selectedCountText">已选中 0 项病害，准备派单</span>
                         <button type="button" class="btn-dispatch" id="btnCreateWorkOrder" disabled>
                             一键生成工单
                         </button>
@@ -105,13 +115,17 @@
                                 <th>缩略图</th>
                                 <th>病害类型</th>
                                 <th>几何参数</th>
-                                <th>危险等级</th>
+                                <th>模型评定等级</th>
+                                <th>人工评定等级</th>
+                                <th>最终评定等级</th>
+                                <th>参数状态</th>
+                                <th>处置建议</th>
                                 <th>派单（勾选）</th>
                             </tr>
                         </thead>
                         <tbody id="highRiskTableBody">
                             <tr>
-                                <td colspan="6" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td>
+                                <td colspan="10" style="text-align:center;color:rgba(255,255,255,0.35);padding:1.5rem;">请选择周期后加载高危列表</td>
                             </tr>
                         </tbody>
                     </table>

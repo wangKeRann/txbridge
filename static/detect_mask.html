@@ -28,6 +28,33 @@
             font-size: 0.85rem;
             color: rgba(255, 255, 255, 0.6);
         }
+
+        /* 新增：风险等级徽章（绿/黄/红） */
+        .risk-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.18rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            line-height: 1.1;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(148, 163, 184, 0.12);
+            color: rgba(226, 232, 240, 0.95);
+            white-space: nowrap;
+        }
+        .risk-badge .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.15) inset;
+        }
+        .risk-high { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.35); }
+        .risk-high .dot { background: rgba(239, 68, 68, 0.95); box-shadow: 0 0 10px rgba(239, 68, 68, 0.45); }
+        .risk-med { background: rgba(234, 179, 8, 0.18); border-color: rgba(234, 179, 8, 0.35); }
+        .risk-med .dot { background: rgba(234, 179, 8, 0.95); box-shadow: 0 0 10px rgba(234, 179, 8, 0.45); }
+        .risk-low { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.35); }
+        .risk-low .dot { background: rgba(34, 197, 94, 0.95); box-shadow: 0 0 10px rgba(34, 197, 94, 0.45); }
     </style>
 </head>
 
@@ -118,7 +145,7 @@
                                 <th>病害类别</th>
                                 <th>几何参数</th>
                                 <th>风险等级</th>
-                                <th>备注</th>
+                                <th>人工复检</th>
                             </tr>
                         </thead>
                         <tbody id="resultTableBody">
