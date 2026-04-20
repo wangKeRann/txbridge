@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桥梁巡检诊断报告</title>
+    <link rel="stylesheet" href="../css/cycle_report.css">
+    <script src="../vendor/echarts.min.js"></script>
+    <script src="../vendor/html2canvas.min.js"></script>
+    <script src="../vendor/jspdf.umd.min.js"></script>
+    <script src="../js/config.js"></script>
+</head>
+<body class="cr-page">
+
+    <div id="toolbar" class="cr-max cr-toolbar">
+        <a href="./project.html">← 返回项目管理</a>
+        <div class="cr-toolbar-tools">
+            <label for="modeSelect">模式</label>
+            <select id="modeSelect">
+                <option value="merged">整体（默认）</option>
+                <option value="fast">快速识别</option>
+                <option value="precise">精准定位</option>
+            </select>
+            <button type="button" id="btnPdf" class="cr-btn-pdf">下载 PDF</button>
+        </div>
+    </div>
+
+    <div id="loadError" class="cr-max cr-alert cr-hidden"></div>
+
+    <div id="report-root" class="cr-max cr-stack">
+
+        <header class="cr-header">
+            <div>
+                <h1>桥梁影像与AI诊断报告</h1>
+                <p class="cr-sub">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <span id="hdr-bridge">-</span>
+                    <span>|</span>
+                    <span id="hdr-cycle">-</span>
+                </p>
+            </div>
+            <div class="cr-meta">
+                <p>报告编号：<span class="cr-mono" id="hdr-report-no">-</span></p>
+                <p>生成时间：<span class="cr-mono" id="hdr-generated">-</span></p>
+            </div>
+        </header>
+
+        <section class="cr-grid-4">
+            <div class="cr-card-metric">
+                <div class="cr-card-head">
+                    <p class="cr-label">采集图像总数</p>
+                    <span class="cr-card-icon" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2 1.586-1.586a2 2 0 012.828 0L20 14m-6-10h6a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h2m8 0V4a2 2 0 00-2-2H8a2 2 0 00-2 2v2m8 0H6"></path>
+                        </svg>
+                    </span>
+                </div>
+                <p class="cr-num"><span id="metric-total-images">0</span> <span class="cr-unit">张</span></p>
+            </div>
+            <div class="cr-card-metric">
+                <div class="cr-card-head">
+                    <p class="cr-label">异常检出率 (快速识别)</p>
+                    <span class="cr-card-icon" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l8 4v5c0 5.25-3.438 9.813-8 11-4.562-1.187-8-5.75-8-11V7l8-4z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 2"></path>
+                        </svg>
+                    </span>
+                </div>
+                <p class="cr-num"><span id="metric-defect-rate">0</span> <span class="cr-unit">%</span></p>
+            </div>
+            <div class="cr-card-metric">
+                <div class="cr-card-head">
+                    <p class="cr-label">发现高危病害 (精准定位)</p>
+                    <span class="cr-card-icon" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v4m0 4h.01m-7.938 2h15.876c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L2.33 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                    </span>
+                </div>
+                <p class="cr-num cr-text-risk"><span id="metric-high-risk">0</span> <span class="cr-unit">处</span></p>
+            </div>
+            <div class="cr-card-metric">
+                <div class="cr-card-head">
+                    <p class="cr-label">触发人工复检</p>
+                    <span class="cr-card-icon" aria-hidden="true">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10 6H5a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.586-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l7.414-7.586z"></path>
+                        </svg>
+                    </span>
+                </div>
+                <p class="cr-num cr-text-mid"><span id="metric-review-needed">0</span> <span class="cr-unit">张</span></p>
+            </div>
+        </section>
+
+        <section class="cr-grid-2">
+            <div class="cr-panel">
+                <h2>病害类别数量统计</h2>
+                <div id="barChart" class="cr-chart"></div>
+            </div>
+            <div class="cr-panel">
+                <h2>病害风险等级分布</h2>
+                <div id="pieChart" class="cr-chart"></div>
+            </div>
+        </section>
+
+        <section class="cr-grid-2">
+            <div class="cr-panel">
+                <div id="health-badge" class="cr-health cr-hb-ok">监测中</div>
+                <h2 class="cr-panel-head">
+                    <span class="cr-badge-num">1</span>
+                    综合诊断意见
+                </h2>
+                <div class="cr-diag" id="diagnostic-text"></div>
+            </div>
+
+            <div class="cr-panel">
+                <h2 class="cr-panel-head">
+                    <span class="cr-badge-num">2</span>
+                    处置建议与工单指令
+                </h2>
+                <div class="cr-actions" id="action-blocks"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const API_BASE = window.API_BASE || '';
+        let barChart = null;
+        let pieChart = null;
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function formatCycleLabel(c) {
+            if (!c) return '-';
+            const s = c.start_date;
+            const e = c.end_date;
+            if (!s) return '-';
+            if (!e || e === s) return String(s);
+            return String(s) + ' ~ ' + String(e);
+        }
+
+        function formatGeneratedAt(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return String(iso);
+            const pad = (n) => String(n).padStart(2, '0');
+            return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' '
+                + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        }
+
+        function setHealthBadge(metrics) {
+            const el = document.getElementById('health-badge');
+            const high = Number(metrics?.precise_high_risk_instances_8002 ?? 0);
+            const review = Number(metrics?.needs_review_image_count ?? 0);
+            el.className = 'cr-health ';
+            if (high > 0) {
+                el.className += 'cr-hb-warn';
+                el.textContent = '轻度预警';
+            } else if (review > 0) {
+                el.className += 'cr-hb-review';
+                el.textContent = '待复检关注';
+            } else {
+                el.className += 'cr-hb-ok';
+                el.textContent = '监测正常';
+            }
+        }
+
+        function renderCharts(defectTypeCounts, riskDistribution) {
+            const types = ['裂缝', '泛碱', '剥落'];
+            const keys = ['crack', 'efflorescence', 'spalling'];
+            const counts = keys.map((k) => Number(defectTypeCounts?.[k] ?? 0));
+
+            if (typeof echarts === 'undefined') return;
+
+            const barChartDOM = document.getElementById('barChart');
+            if (!barChart) barChart = echarts.init(barChartDOM);
+            barChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '8%', bottom: '3%', top: '5%', containLabel: true },
+                xAxis: {
+                    type: 'value',
+                    axisLine: { lineStyle: { color: '#cbd5e1' } },
+                    axisLabel: { color: '#64748b' },
+                    splitLine: { lineStyle: { type: 'dashed', color: '#e5eaf1' } }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: types,
+                    inverse: true,
+                    axisTick: { show: false },
+                    axisLine: { lineStyle: { color: '#d8dee9' } },
+                    axisLabel: { color: '#334155', fontWeight: 500 }
+                },
+                series: [{
+                    name: '病害数量',
+                    type: 'bar',
+                    data: counts,
+                    barWidth: 16,
+                    itemStyle: {
+                        borderRadius: [0, 4, 4, 0],
+                        color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+                            { offset: 0, color: '#38bdf8' },
+                            { offset: 1, color: '#1d4ed8' }
+                        ])
+                    },
+                    label: { show: true, position: 'right', color: '#1e293b', fontWeight: 'bold' }
+                }]
+            });
+
+            const pieChartDOM = document.getElementById('pieChart');
+            if (!pieChart) pieChart = echarts.init(pieChartDOM);
+            const high = Number(riskDistribution?.high ?? 0);
+            const medium = Number(riskDistribution?.medium ?? 0);
+            const low = Number(riskDistribution?.low ?? 0);
+            const total = high + medium + low;
+            const withPct = (v) => {
+                if (!total) return '0 (0%)';
+                return String(v) + ' (' + ((v / total) * 100).toFixed(1) + '%)';
+            };
+            pieChart.setOption({
+                tooltip: { trigger: 'item', formatter: '{a} <br/>{b}: {c} ({d}%)' },
+                legend: {
+                    orient: 'vertical',
+                    right: '2%',
+                    top: 'center',
+                    icon: 'circle',
+                    itemWidth: 10,
+                    itemHeight: 10,
+                    itemGap: 16,
+                    textStyle: { color: '#334155', fontSize: 12 },
+                    formatter: function (name) {
+                        if (name === '高危') return '高危  ' + withPct(high);
+                        if (name === '中等') return '中等  ' + withPct(medium);
+                        return '轻微  ' + withPct(low);
+                    }
+                },
+                series: [{
+                    name: '风险等级',
+                    type: 'pie',
+                    radius: ['45%', '75%'],
+                    center: ['35%', '50%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: { borderRadius: 6, borderColor: '#ffffff', borderWidth: 3 },
+                    label: { show: false, position: 'center' },
+                    emphasis: {
+                        label: { show: true, fontSize: '20', fontWeight: 'bold', formatter: '{b}\n{c}' }
+                    },
+                    data: [
+                        { value: high, name: '高危', itemStyle: { color: '#dc2626' } },
+                        { value: medium, name: '中等', itemStyle: { color: '#d97706' } },
+                        { value: low, name: '轻微', itemStyle: { color: '#059669' } }
+                    ]
+                }]
+            });
+        }
+
+        function renderActions(metrics) {
+            const high = Number(metrics?.precise_high_risk_instances_8002 ?? 0);
+            const review = Number(metrics?.needs_review_image_count ?? 0);
+            const el = document.getElementById('action-blocks');
+            el.innerHTML = `
+                <div class="cr-action cr-action-danger">
+                    <div>
+                        <h3>紧急介入指令 (高危项)</h3>
+                        <p>本周期汇总高危病害 <strong>${high}</strong> 处，请在工单模块跟进处置。</p>
+                    </div>
+                </div>
+                <div class="cr-action cr-action-info">
+                    <div>
+                        <h3>常规复盘指令 (待复检)</h3>
+                        <p><strong>${review}</strong> 张图像存在待复检事项，建议在复检模块处理。</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getPdfLib() {
+            if (window.jspdf && window.jspdf.jsPDF) return window.jspdf.jsPDF;
+            if (window.jsPDF) return window.jsPDF;
+            return null;
+        }
+
+        async function loadReport() {
+            const params = new URLSearchParams(location.search);
+            const cycleId = params.get('cycle_id');
+            const mode = document.getElementById('modeSelect').value || 'merged';
+
+            const errEl = document.getElementById('loadError');
+            errEl.classList.add('cr-hidden');
+            errEl.textContent = '';
+
+            if (!cycleId) {
+                errEl.textContent = '缺少 cycle_id 参数。请从「巡检项目管理」周期卡片进入。';
+                errEl.classList.remove('cr-hidden');
+                return;
+            }
+
+            const url = API_BASE + '/cycles/' + encodeURIComponent(cycleId) + '/diagnostic-summary?mode=' + encodeURIComponent(mode);
+            let data;
+            try {
+                const r = await fetch(url);
+                data = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    let msg = typeof data.detail === 'string' ? data.detail : (data.detail?.[0]?.msg || '加载失败');
+                    if (r.status === 404) {
+                        msg += '（请确认后端已部署 GET /api/cycles/{id}/diagnostic-summary，且 Nginx 将 /api 转发到后端）';
+                    }
+                    throw new Error(msg);
+                }
+            } catch (e) {
+                errEl.textContent = e.message || '无法加载诊断汇总，请检查网络与后端服务。';
+                errEl.classList.remove('cr-hidden');
+                return;
+            }
+
+            const project = data.project || {};
+            const cycle = data.cycle || {};
+            const meta = data.meta || {};
+            const metrics = data.metrics || {};
+            const narrative = data.narrative || {};
+
+            document.getElementById('hdr-bridge').textContent = project.name || '-';
+            document.getElementById('hdr-cycle').textContent = formatCycleLabel(cycle);
+            document.getElementById('hdr-report-no').textContent = meta.report_no || '-';
+            document.getElementById('hdr-generated').textContent = formatGeneratedAt(meta.generated_at);
+
+            document.getElementById('metric-total-images').textContent = String(metrics.image_count ?? 0);
+            document.getElementById('metric-defect-rate').textContent = String(metrics.fast_anomaly_rate_percent_8001 ?? 0);
+            document.getElementById('metric-high-risk').textContent = String(metrics.precise_high_risk_instances_8002 ?? 0);
+            document.getElementById('metric-review-needed').textContent = String(metrics.needs_review_image_count ?? 0);
+
+            setHealthBadge(metrics);
+            renderCharts(data.defect_type_counts || {}, data.risk_distribution || {});
+            renderActions(metrics);
+
+            const diag = document.getElementById('diagnostic-text');
+            diag.innerHTML =
+                '<div class="cr-diag-item">' +
+                '<div class="cr-diag-tag">主要特征</div>' +
+                '<p>' + escapeHtml(narrative.summary || '本周期暂未形成有效特征结论。') + '</p>' +
+                '</div>' +
+                '<div class="cr-diag-item">' +
+                '<div class="cr-diag-tag">分布特征</div>' +
+                '<p>' + escapeHtml(narrative.distribution || '病害分布信息待补充。') + '</p>' +
+                '</div>' +
+                '<div class="cr-diag-item">' +
+                '<div class="cr-diag-tag">安全定性</div>' +
+                '<p>' + escapeHtml(narrative.safety || '当前风险等级处于可监测区间。') + '</p>' +
+                '</div>';
+
+            window.addEventListener('resize', function onResize() {
+                barChart && barChart.resize();
+                pieChart && pieChart.resize();
+            });
+        }
+
+        document.getElementById('modeSelect').addEventListener('change', () => {
+            const params = new URLSearchParams(location.search);
+            params.set('mode', document.getElementById('modeSelect').value);
+            history.replaceState(null, '', '?' + params.toString());
+            loadReport();
+        });
+
+        document.getElementById('btnPdf').addEventListener('click', async function () {
+            const btn = this;
+            const root = document.getElementById('report-root');
+            const JsPDF = getPdfLib();
+            if (!root || typeof html2canvas === 'undefined' || !JsPDF) {
+                alert('PDF 组件未加载，请确认 vendor 目录下 html2canvas、jspdf 文件存在。');
+                return;
+            }
+            btn.disabled = true;
+            const prevText = btn.textContent;
+            btn.textContent = '生成中…';
+            try {
+                const canvas = await html2canvas(root, {
+                    scale: Math.min(2, window.devicePixelRatio || 1.5),
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#f9fafb'
+                });
+                const pdf = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                const margin = 8;
+                const imgWmm = pageWidth - margin * 2;
+                const fullHmm = (canvas.height / canvas.width) * imgWmm;
+                const pageHmm = pageHeight - margin * 2;
+
+                if (fullHmm <= pageHmm) {
+                    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin, margin, imgWmm, fullHmm);
+                } else {
+                    let yPx = 0;
+                    while (yPx < canvas.height) {
+                        const slicePx = Math.min(
+                            Math.max(1, Math.floor((pageHmm / fullHmm) * canvas.height)),
+                            canvas.height - yPx
+                        );
+                        const c = document.createElement('canvas');
+                        c.width = canvas.width;
+                        c.height = slicePx;
+                        c.getContext('2d').drawImage(canvas, 0, yPx, canvas.width, slicePx, 0, 0, canvas.width, slicePx);
+                        const sliceHmm = (slicePx / canvas.height) * fullHmm;
+                        if (yPx > 0) pdf.addPage();
+                        pdf.addImage(c.toDataURL('image/png'), 'PNG', margin, margin, imgWmm, sliceHmm);
+                        yPx += slicePx;
+                    }
+                }
+
+                const no = document.getElementById('hdr-report-no')?.textContent || 'report';
+                pdf.save('桥梁诊断报告-' + no.replace(/[^\w\u4e00-\u9fa5\-]/g, '_') + '.pdf');
+            } catch (e) {
+                console.error(e);
+                alert('生成 PDF 失败：' + (e.message || String(e)));
+            } finally {
+                btn.disabled = false;
+                btn.textContent = prevText;
+            }
+        });
+
+        (function init() {
+            const params = new URLSearchParams(location.search);
+            const m = params.get('mode');
+            if (m === 'fast' || m === 'precise' || m === 'merged') {
+                document.getElementById('modeSelect').value = m;
+            }
+            loadReport();
+        })();
+    </script>
+</body>
+</html>

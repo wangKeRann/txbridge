@@ -53,6 +53,46 @@ function closeModal(id) {
     document.getElementById(id).classList.remove('active');
 }
 
+/** 绑定周期卡片：删除、检测记录、检测、数据分析报告 */
+function wireCycleCard(card, projectId, cycleId) {
+    const delBtn = card.querySelector('.cycle-delete-btn');
+    if (delBtn) {
+        delBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (!(await showConfirm('确定删除该巡检周期？<br>相关检测数据也将一并删除。', { confirmText: '删除', cancelText: '取消' }))) return;
+            try {
+                const r = await fetch(API_BASE + '/cycles/' + cycleId, { method: 'DELETE' });
+                if (!r.ok) throw new Error('删除失败');
+                showToast('已删除', { type: 'success' });
+                selectProject(projectId);
+            } catch (err) {
+                showToast(err?.message || '删除失败', { type: 'error' });
+            }
+        });
+    }
+    const historyBtn = card.querySelector('.btn-history');
+    const detectBtn = card.querySelector('.btn-detect');
+    const reportBtn = card.querySelector('.btn-report');
+    if (historyBtn) {
+        historyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.location.href = '../static/detect_history.html?project_id=' + projectId + '&cycle_id=' + cycleId;
+        });
+    }
+    if (detectBtn) {
+        detectBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.location.href = '../static/detect.html?project_id=' + projectId + '&cycle_id=' + cycleId;
+        });
+    }
+    if (reportBtn) {
+        reportBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.location.href = '../static/cycle_report.html?project_id=' + projectId + '&cycle_id=' + cycleId;
+        });
+    }
+}
+
 async function loadProjects() {
     try {
         const r = await fetch(API_BASE + '/projects');
@@ -134,36 +174,12 @@ async function selectProject(id) {
                 <div class="cycle-date">${cycleLabel}</div>
                 ${statusText ? `<div class="${statusClass}">${statusText}</div>` : ''}
                 <div class="cycle-actions">
+                    <button type="button" class="btn-cycle btn-cycle-report btn-report">数据分析</button>
                     <button type="button" class="btn-cycle btn-cycle-ghost btn-history">查看检测记录</button>
                     <button type="button" class="btn-cycle btn-cycle-primary btn-detect">发起/继续检测</button>
                 </div>
             `;
-            card.querySelector('.cycle-delete-btn').addEventListener('click', async (e) => {
-                e.stopPropagation();
-                if (!(await showConfirm('确定删除该巡检周期？<br>相关检测数据也将一并删除。', { confirmText: '删除', cancelText: '取消' }))) return;
-                try {
-                    const r = await fetch(API_BASE + '/cycles/' + c.id, { method: 'DELETE' });
-                    if (!r.ok) throw new Error('删除失败');
-                    showToast('已删除', { type: 'success' });
-                    selectProject(id);
-                } catch (err) {
-                    showToast(err?.message || '删除失败', { type: 'error' });
-                }
-            });
-            const historyBtn = card.querySelector('.btn-history');
-            const detectBtn = card.querySelector('.btn-detect');
-            if (historyBtn) {
-                historyBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    window.location.href = '../static/detect_history.html?project_id=' + id + '&cycle_id=' + c.id;
-                });
-            }
-            if (detectBtn) {
-                detectBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    window.location.href = '../static/detect.html?project_id=' + id + '&cycle_id=' + c.id;
-                });
-            }
+            wireCycleCard(card, id, c.id);
             grid.appendChild(card);
         });
     } catch (e) {
@@ -292,39 +308,12 @@ async function submitCycle() {
                 <div class="cycle-icon">📄</div>
                 <div class="cycle-date">${cycleLabel}</div>
                 <div class="cycle-actions">
+                    <button type="button" class="btn-cycle btn-cycle-report btn-report">数据分析</button>
                     <button type="button" class="btn-cycle btn-cycle-ghost btn-history">查看检测记录</button>
                     <button type="button" class="btn-cycle btn-cycle-primary btn-detect">发起/继续检测</button>
                 </div>
             `;
-            card.querySelector('.cycle-delete-btn').addEventListener('click', async (e) => {
-                e.stopPropagation();
-                if (!(await showConfirm('确定删除该巡检周期？<br>相关检测数据也将一并删除。', { confirmText: '删除', cancelText: '取消' }))) return;
-                try {
-                    const resp = await fetch(API_BASE + '/cycles/' + data.id, { method: 'DELETE' });
-                    if (!resp.ok) throw new Error('删除失败');
-                    showToast('已删除', { type: 'success' });
-                    card.remove();
-                    if (!grid.querySelector('.cycle-card')) {
-                        grid.innerHTML = '<div style="color:rgba(255,255,255,0.4);">暂无周期，点击上方添加</div>';
-                    }
-                } catch (err) {
-                    showToast(err?.message || '删除失败', { type: 'error' });
-                }
-            });
-            const historyBtn = card.querySelector('.btn-history');
-            const detectBtn = card.querySelector('.btn-detect');
-            if (historyBtn) {
-                historyBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    window.location.href = '../static/detect_history.html?project_id=' + projectId + '&cycle_id=' + data.id;
-                });
-            }
-            if (detectBtn) {
-                detectBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    window.location.href = '../static/detect.html?project_id=' + projectId + '&cycle_id=' + data.id;
-                });
-            }
+            wireCycleCard(card, projectId, data.id);
             grid.appendChild(card);
 
             if (cyclesContainer) {

@@ -157,11 +157,6 @@ window.addEventListener('mousemove', (e) => {
     }, 1200);
 });
 
-// 按钮点击事件绑定
-document.getElementById('reportButton').addEventListener('click', () => {
-    showToast("即将打开：综合数据分析报告面板", { type: "info" });
-});
-
 // 首页卡片跳转：巡检项目管理 -> static/project.html
 const projectCard = document.querySelector('.nav-card[data-module="project"]');
 if (projectCard) {
