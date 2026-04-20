@@ -13,7 +13,6 @@
 <body class="cr-page">
 
     <div id="toolbar" class="cr-max cr-toolbar">
-        <a href="./project.html">← 返回项目管理</a>
         <div class="cr-toolbar-tools">
             <label for="modeSelect">模式</label>
             <select id="modeSelect">
@@ -21,7 +20,6 @@
                 <option value="fast">快速识别</option>
                 <option value="precise">精准定位</option>
             </select>
-            <button type="button" id="btnPdf" class="cr-btn-pdf">下载 PDF</button>
         </div>
     </div>
 
@@ -122,6 +120,20 @@
                 <div class="cr-actions" id="action-blocks"></div>
             </div>
         </section>
+    </div>
+    <div class="cr-pip-share" id="pdfPip">
+        <button type="button" class="cr-pip-fab" id="pdfPipToggle" aria-expanded="false" aria-controls="pdfDownloadMask" title="下载报告">
+            下载
+        </button>
+    </div>
+    <div class="cr-dl-mask cr-hidden" id="pdfDownloadMask">
+        <div class="cr-dl-card" role="dialog" aria-modal="true" aria-labelledby="pdfMaskTitle">
+            <button type="button" class="cr-dl-close" id="pdfMaskClose" aria-label="关闭下载面板">×</button>
+            <p class="cr-dl-kicker">打印 / 导出</p>
+            <h3 class="cr-dl-title" id="pdfMaskTitle">桥梁诊断报告下载</h3>
+            <p class="cr-dl-desc">将当前报告生成 PDF 文件，适合打印归档与跨团队分享。</p>
+            <button type="button" id="btnPdf" class="cr-btn-pdf">开始下载 PDF</button>
+        </div>
     </div>
 
     <script>
@@ -362,6 +374,29 @@
             params.set('mode', document.getElementById('modeSelect').value);
             history.replaceState(null, '', '?' + params.toString());
             loadReport();
+        });
+
+        function openPdfMask() {
+            const mask = document.getElementById('pdfDownloadMask');
+            const toggle = document.getElementById('pdfPipToggle');
+            mask.classList.remove('cr-hidden');
+            toggle.setAttribute('aria-expanded', 'true');
+        }
+
+        function closePdfMask() {
+            const mask = document.getElementById('pdfDownloadMask');
+            const toggle = document.getElementById('pdfPipToggle');
+            mask.classList.add('cr-hidden');
+            toggle.setAttribute('aria-expanded', 'false');
+        }
+
+        document.getElementById('pdfPipToggle').addEventListener('click', openPdfMask);
+        document.getElementById('pdfMaskClose').addEventListener('click', closePdfMask);
+        document.getElementById('pdfDownloadMask').addEventListener('click', function (e) {
+            if (e.target === this) closePdfMask();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closePdfMask();
         });
 
         document.getElementById('btnPdf').addEventListener('click', async function () {

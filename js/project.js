@@ -53,6 +53,27 @@ function closeModal(id) {
     document.getElementById(id).classList.remove('active');
 }
 
+function openReportPip(projectId, cycleId) {
+    const modal = document.getElementById('reportPipModal');
+    const frame = document.getElementById('reportPipFrame');
+    if (!modal || !frame) return;
+    const params = new URLSearchParams({
+        project_id: String(projectId),
+        cycle_id: String(cycleId),
+        mode: 'merged'
+    });
+    frame.src = '../static/cycle_report.html?' + params.toString();
+    modal.classList.add('active');
+}
+
+function closeReportPip() {
+    const modal = document.getElementById('reportPipModal');
+    const frame = document.getElementById('reportPipFrame');
+    if (!modal || !frame) return;
+    modal.classList.remove('active');
+    frame.src = '';
+}
+
 /** 绑定周期卡片：删除、检测记录、检测、数据分析报告 */
 function wireCycleCard(card, projectId, cycleId) {
     const delBtn = card.querySelector('.cycle-delete-btn');
@@ -88,7 +109,7 @@ function wireCycleCard(card, projectId, cycleId) {
     if (reportBtn) {
         reportBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            window.location.href = '../static/cycle_report.html?project_id=' + projectId + '&cycle_id=' + cycleId;
+            openReportPip(projectId, cycleId);
         });
     }
 }
@@ -368,6 +389,20 @@ document.getElementById('projectList').addEventListener('click', async (e) => {
         e.preventDefault();
         selectProject(item.dataset.id);
     }
+});
+
+const reportPipModal = document.getElementById('reportPipModal');
+const reportPipClose = document.getElementById('reportPipClose');
+if (reportPipClose) {
+    reportPipClose.addEventListener('click', closeReportPip);
+}
+if (reportPipModal) {
+    reportPipModal.addEventListener('click', (e) => {
+        if (e.target === reportPipModal) closeReportPip();
+    });
+}
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeReportPip();
 });
 
 loadProjects();

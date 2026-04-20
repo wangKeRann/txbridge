@@ -278,3 +278,57 @@ textarea.form-control { resize: vertical; min-height: 80px; }
 .btn-cancel:hover { color: #fff; }
 .btn-submit { background: var(--primary-color); border: none; color: #020617; font-weight: bold; padding: 0.6rem 1.5rem; border-radius: 8px; cursor: pointer; }
 .btn-submit:hover { box-shadow: 0 0 15px rgba(96,165,250,0.55); }
+
+/* 报告画中画弹层 */
+.report-pip-box {
+    width: min(1240px, 96vw);
+    height: min(92vh, 860px);
+    background: rgba(7, 13, 32, 0.98);
+    border: 1px solid rgba(96, 165, 250, 0.42);
+    border-radius: 16px;
+    box-shadow: 0 25px 60px rgba(2, 6, 23, 0.75);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.report-pip-head {
+    height: 52px;
+    padding: 0 0.9rem 0 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+    background: linear-gradient(90deg, rgba(30, 58, 138, 0.42), rgba(15, 23, 42, 0.65));
+}
+
+.report-pip-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #dbeafe;
+    letter-spacing: 0.03em;
+}
+
+.report-pip-close {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2);
+    color: #e2e8f0;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.report-pip-close:hover {
+    background: rgba(239, 68, 68, 0.25);
+    color: #fecaca;
+}
+
+.report-pip-frame {
+    flex: 1;
+    width: 100%;
+    border: none;
+    background: #ffffff;
+}

@@ -96,7 +96,7 @@ body.cr-page {
 .cr-btn-pdf {
     font-size: 0.875rem;
     font-weight: 600;
-    padding: 0.5rem 1rem;
+    padding: 0.45rem 0.9rem;
     border: none;
     border-radius: 0.5rem;
     background: var(--blue-600);
@@ -107,6 +107,99 @@ body.cr-page {
 }
 .cr-btn-pdf:hover:not(:disabled) { background: var(--blue-700); }
 .cr-btn-pdf:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.cr-pip-share {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.55rem;
+}
+
+.cr-pip-fab {
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow: 0 6px 22px rgba(30, 64, 175, 0.18);
+}
+
+.cr-pip-fab:hover { background: #dbeafe; }
+.cr-dl-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(3px);
+}
+
+.cr-dl-card {
+    position: relative;
+    width: min(460px, 96vw);
+    padding: 1.2rem 1.2rem 1rem;
+    border-radius: 0.9rem;
+    background: #ffffff;
+    border: 1px solid #dbe4ef;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2);
+}
+
+.cr-dl-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.55rem;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.cr-dl-close:hover { background: #e2e8f0; }
+
+.cr-dl-kicker {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #1d4ed8;
+}
+
+.cr-dl-title {
+    margin: 0.3rem 0 0.45rem;
+    font-size: 1.15rem;
+    color: #0f172a;
+}
+
+.cr-dl-desc {
+    margin: 0 0 0.95rem;
+    font-size: 0.85rem;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.cr-dl-card .cr-btn-pdf {
+    width: 100%;
+    border-radius: 0.5rem;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+}
 
 .cr-alert {
     margin-bottom: 1rem;
@@ -369,6 +462,9 @@ body.cr-page {
     .cr-action h3 { font-size: 0.8rem; }
     .cr-action p { font-size: 0.72rem; }
     .cr-chart { height: clamp(145px, 19vh, 190px); }
+    .cr-pip-share { right: 0.8rem; bottom: 0.8rem; }
+    .cr-pip-fab { width: 2.7rem; height: 2.7rem; font-size: 0.72rem; }
+    .cr-dl-card { width: min(420px, 94vw); padding: 1rem 1rem 0.9rem; }
 }
 .cr-action-danger {
     border-left: 4px solid #dc2626;
