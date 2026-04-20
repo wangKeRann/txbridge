@@ -88,15 +88,18 @@ if (scrollingBg) {
 }
 
 // 1. 卡片内部的鼠标探照灯特效
-document.getElementById("cardsContainer").addEventListener("mousemove", e => {
-    for (const card of document.querySelectorAll(".nav-card")) {
-        const rect = card.getBoundingClientRect(),
-              x = e.clientX - rect.left,
-              y = e.clientY - rect.top;
-        card.style.setProperty("--mouse-x", `${x}px`);
-        card.style.setProperty("--mouse-y", `${y}px`);
-    }
-});
+const cardsContainer = document.getElementById('cardsContainer');
+if (cardsContainer) {
+    cardsContainer.addEventListener('mousemove', (e) => {
+        for (const card of document.querySelectorAll('.nav-card')) {
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            card.style.setProperty('--mouse-x', `${x}px`);
+            card.style.setProperty('--mouse-y', `${y}px`);
+        }
+    });
+}
 
 // 2. 核心：四边形粒子散射特效
 const trailContainer = document.getElementById('trail-container');
