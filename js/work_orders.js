@@ -188,6 +188,12 @@ function getDefectVirtualId(item) {
     return '';
 }
 
+function isReviewedForDispatch(item) {
+    const v = item?.review_status;
+    // 约定：0/空=待复检；1/2=已复检，派单列表仅展示已复检病害
+    return v === 1 || v === '1' || v === 2 || v === '2';
+}
+
 function formatDateTimeToHour(val) {
     if (!val) return '-';
     const s = String(val);
@@ -291,6 +297,8 @@ async function loadCandidates(projectId, cycleId) {
         const raw = Array.isArray(data) ? data : [];
         let filtered = raw;
         const rawIds = raw.map(item => getDefectVirtualId(item)).filter(Boolean);
+        // 默认场景兜底：仅展示“已人工复检”的可派单病害
+        filtered = filtered.filter(item => isReviewedForDispatch(item));
         // 从 recheck 跳转并带 selectedIds 时：仅按勾选 ID 展示，不叠加其它前端筛选
         if (Array.isArray(preselectedIds) && preselectedIds.length > 0) {
             const selectedSet = new Set(preselectedIds.map(x => String(x)));

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <title>点云数据 - 智慧桥梁健康监测平台</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="../css/toast.css" />
+  <link rel="stylesheet" href="../css/pointcloud.css" />
+</head>
+<body>
+  <nav class="top-nav">
+    <a href="../index.html" class="back-btn" title="返回导航中心">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      返回导航中心
+    </a>
+    <div class="nav-title">
+      <strong>桥梁三维点云模型</strong>
+    </div>
+    <div class="nav-right">
+      <span class="nav-status">
+        <span class="status-dot" id="statusDot" title="运行状态"></span>
+        <span id="statusText">等待加载</span>
+      </span>
+    </div>
+  </nav>
+
+  <main id="viewWrap">
+    <aside class="pc-sidebar">
+      <section class="side-card">
+        <div class="side-card-title">
+          <span class="side-card-accent"></span>
+          <span>模型信息</span>
+        </div>
+
+        <div class="side-list">
+          <div class="side-item">
+            <div class="side-item-left"><span class="side-k">文件格式</span></div>
+            <div class="side-v" id="fileFormatText">COPC</div>
+          </div>
+          <div class="side-item">
+            <div class="side-item-left"><span class="side-k">坐标系</span></div>
+            <div class="side-v" id="crsText">-</div>
+          </div>
+          <div class="side-item">
+            <div class="side-item-left"><span class="side-k">采样等级</span></div>
+            <div class="side-v">
+              <select class="side-select" id="decimateSelect" aria-label="采样等级">
+                <option value="8">8</option>
+                <option value="16">16</option>
+                <option value="32">32</option>
+                <option value="64" selected>64</option>
+              </select>
+            </div>
+          </div>
+          <div class="side-item">
+            <div class="side-item-left"><span class="side-k">点数</span></div>
+            <div class="side-v" id="pointsText">-</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="side-card">
+        <div class="side-card-title">
+          <span class="side-card-accent"></span>
+          <span>视角控制</span>
+        </div>
+        <div class="side-btn-grid">
+          <button class="side-btn" id="btnResetView" type="button">重置视角</button>
+          <button class="side-btn" id="btnTopView" type="button">俯视</button>
+          <button class="side-btn" id="btnSideView" type="button">侧视</button>
+          <button class="side-btn" id="btnFrontView" type="button">正视</button>
+        </div>
+        <button class="side-btn side-btn-wide" id="btnIsoView" type="button">等轴测</button>
+      </section>
+
+      <button class="side-load-btn" id="loadBtn" type="button">加载点云</button>
+    </aside>
+
+    <div id="view"></div>
+
+    <section class="panel tips">
+      <div class="tips-head">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 21h6v-1H9v1zm3-20C7.59 1 4 4.59 4 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h8c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-4.41-3.59-8-8-8zm3.85 12.1l-.85.6V16h-6v-2.3l-.85-.6A5.99 5.99 0 0 1 6 9c0-3.31 2.69-6 6-6s6 2.69 6 6a5.99 5.99 0 0 1-2.15 4.1z"/></svg>
+        <span>操作提示</span>
+      </div>
+      <div class="tips-body">
+        <p>左键旋转视角，滚轮缩放。</p>
+      </div>
+      <div class="tips-mouse" aria-hidden="true">
+        <div class="mouse-wheel"></div>
+      </div>
+    </section>
+
+    <section class="bottom-status-bar" aria-label="底部状态栏">
+      <div class="bottom-status-item">
+        <span class="bottom-status-label">当前视角</span>
+        <span class="bottom-status-value" id="currentViewText">等轴测</span>
+      </div>
+      <div class="bottom-status-item">
+        <span class="bottom-status-label">渲染模式</span>
+        <span class="bottom-status-value" id="renderModeText">RGB点云</span>
+      </div>
+      <div class="bottom-status-item">
+        <span class="bottom-status-label">模型状态</span>
+        <span class="bottom-status-value status-ok" id="modelStatusText">正常</span>
+      </div>
+    </section>
+
+    <div class="loading-mask" id="loadingMask" style="display:none;">
+      <div class="loader-card">
+        <div class="spinner"></div>
+        <div id="loadingText">正在加载点云...</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/toast.js"></script>
+  <script type="module" src="../js/pointcloud.js"></script>
+</body>
+</html>
+
