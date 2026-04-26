@@ -1,7 +1,7 @@
 // 点云页面逻辑（COPC + Giro3D）
 // 通过 Vite + npm 本地依赖加载，避免运行时依赖外网 CDN。
 
-import "./config.js";
+import { API_BASE } from "./config.js";
 import "./toast.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -9,10 +9,6 @@ import Instance from "@giro3d/giro3d/core/Instance.js";
 import PointCloud from "@giro3d/giro3d/entities/PointCloud.js";
 import COPCSource from "@giro3d/giro3d/sources/COPCSource.js";
 import { setLazPerfPath } from "@giro3d/giro3d/sources/las/config.js";
-
-const LOCAL_DEBUG = true;
-const LOCAL_API_BASE = "http://127.0.0.1:8080/api";
-const API_BASE = LOCAL_DEBUG ? LOCAL_API_BASE : (window.API_BASE || "https://txbridge.cn/api");
 
 const CACHE_KEY = "txbridge_copc_signed_url_cache_v1";
 const CACHE_SAFE_WINDOW_MS = 5 * 60 * 1000;
@@ -42,6 +38,7 @@ let controls = null;
 let lastCameraFit = null;
 let edlEnabled = false;
 let currentViewMode = "等轴测";
+const LAZ_PERF_BASE_URL = new URL("../vendor/laz-perf/lib/", window.location.href).toString();
 
 function toast(msg) {
   if (typeof window.showToast === "function") {
@@ -291,8 +288,8 @@ async function loadPointCloud({ forceUrlRefresh = false } = {}) {
     setStatus("请求 OSS 签名 URL...");
     const { url } = await getCopcUrl({ forceRefresh: forceUrlRefresh });
 
-    // LAZ/COPC 解压 wasm 路径
-    setLazPerfPath("../vendor/laz-perf/lib");
+    // LAZ/COPC 解压 wasm 路径：同时兼容 https:// 与 Electron file:// 场景。
+    setLazPerfPath(LAZ_PERF_BASE_URL);
 
     setStatus("初始化 COPC 点云源...");
     const source = new COPCSource({ url, decimate });
