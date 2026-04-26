@@ -1,0 +1,24 @@
+{
+  "name": "frontend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@giro3d/giro3d": "^2.0.2",
+    "laz-perf": "^0.0.7",
+    "ol": "^10.9.0",
+    "proj4": "^2.20.8",
+    "three": "^0.184.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.19"
+  }
+}

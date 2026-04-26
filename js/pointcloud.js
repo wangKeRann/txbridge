@@ -1,12 +1,14 @@
 // 点云页面逻辑（COPC + Giro3D）
-// 使用 esm.sh 解决 Giro3D 在浏览器直连 CDN 的模块解析问题。
+// 通过 Vite + npm 本地依赖加载，避免运行时依赖外网 CDN。
 
-import * as THREE from "https://esm.sh/three@0.170.0";
-import { OrbitControls } from "https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js";
-import Instance from "https://esm.sh/@giro3d/giro3d@1.0.0/core/Instance.js";
-import PointCloud from "https://esm.sh/@giro3d/giro3d@1.0.0/entities/PointCloud.js";
-import COPCSource from "https://esm.sh/@giro3d/giro3d@1.0.0/sources/COPCSource.js";
-import { setLazPerfPath } from "https://esm.sh/@giro3d/giro3d@1.0.0/sources/las/config.js";
+import "./config.js";
+import "./toast.js";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import Instance from "@giro3d/giro3d/core/Instance.js";
+import PointCloud from "@giro3d/giro3d/entities/PointCloud.js";
+import COPCSource from "@giro3d/giro3d/sources/COPCSource.js";
+import { setLazPerfPath } from "@giro3d/giro3d/sources/las/config.js";
 
 const LOCAL_DEBUG = true;
 const LOCAL_API_BASE = "http://127.0.0.1:8080/api";
@@ -290,7 +292,7 @@ async function loadPointCloud({ forceUrlRefresh = false } = {}) {
     const { url } = await getCopcUrl({ forceRefresh: forceUrlRefresh });
 
     // LAZ/COPC 解压 wasm 路径
-    setLazPerfPath("https://cdn.jsdelivr.net/npm/laz-perf@0.0.7/lib");
+    setLazPerfPath("../vendor/laz-perf/lib");
 
     setStatus("初始化 COPC 点云源...");
     const source = new COPCSource({ url, decimate });
